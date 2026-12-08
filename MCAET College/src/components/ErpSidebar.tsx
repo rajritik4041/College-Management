@@ -67,6 +67,36 @@ interface ErpSidebarShellProps {
   children: React.ReactNode;
 }
 
+import { useT } from '../store/i18nStore';
+
+const PHASE3_SIDEBAR_ITEMS: Record<UserRole, SidebarNavItem[]> = {
+  student: [
+    { key: 's_exams', label: 'nav.examinations', icon: 'file-document-edit-outline', screen: 'Examinations' },
+    { key: 's_certs', label: 'nav.certificates', icon: 'certificate-outline', screen: 'Certificates' },
+    { key: 's_curr', label: 'nav.curriculum', icon: 'book-open-page-variant', screen: 'Curriculum' },
+    { key: 's_sch', label: 'nav.scholarships', icon: 'cash-multiple', screen: 'Scholarships' },
+    { key: 's_place', label: 'nav.placements', icon: 'briefcase-outline', screen: 'Placements' },
+    { key: 's_alum', label: 'nav.alumni', icon: 'account-tie-outline', screen: 'Alumni' },
+    { key: 's_grv', label: 'nav.feedbackGrievance', icon: 'comment-alert-outline', screen: 'FeedbackGrievance' },
+  ],
+  professor: [
+    { key: 'p_exams', label: 'nav.facultyExaminations', icon: 'file-document-edit-outline', screen: 'FacultyExaminations' },
+    { key: 'p_curr', label: 'nav.facultyCurriculum', icon: 'book-open-page-variant', screen: 'FacultyCurriculum' },
+    { key: 'p_grv', label: 'nav.feedbackGrievance', icon: 'comment-alert-outline', screen: 'FacultyGrievances' },
+    { key: 'p_submit_grv', label: 'Submit Feedback / Grievance', icon: 'message-draw', screen: 'FeedbackGrievance' },
+  ],
+  admin: [
+    { key: 'a_exams', label: 'nav.examinations', icon: 'file-document-edit-outline', screen: 'AdminExaminations' },
+    { key: 'a_certs', label: 'nav.certificates', icon: 'certificate-outline', screen: 'AdminCertificates' },
+    { key: 'a_curr', label: 'nav.curriculum', icon: 'book-open-page-variant', screen: 'AdminCurriculum' },
+    { key: 'a_sch', label: 'nav.scholarships', icon: 'cash-multiple', screen: 'AdminScholarships' },
+    { key: 'a_place', label: 'nav.placements', icon: 'briefcase-outline', screen: 'AdminPlacements' },
+    { key: 'a_alum_grv', label: 'nav.alumni', icon: 'account-group-outline', screen: 'AdminAlumniGrievance' },
+    { key: 'a_gsearch', label: 'nav.globalSearch', icon: 'account-search', screen: 'AdminGlobalSearch' },
+    { key: 'a_backup', label: 'nav.systemBackups', icon: 'database-lock', screen: 'AdminSystemBackup' },
+  ],
+};
+
 export const ErpSidebarShell: React.FC<ErpSidebarShellProps> = ({
   role,
   userName,
@@ -76,22 +106,37 @@ export const ErpSidebarShell: React.FC<ErpSidebarShellProps> = ({
 }) => {
   const theme = useTheme();
   const { width } = useResponsive();
+  const { t, language, toggleLanguage } = useT();
   const isSidebarPinned = width >= 960;
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const items = ROLE_MENU[role] || [];
+  const items = [...(ROLE_MENU[role] || []), ...(PHASE3_SIDEBAR_ITEMS[role] || [])];
 
   const renderSidebarContent = (isModal: boolean) => (
     <View style={[styles.sidebar, { backgroundColor: theme.colors.surface, borderRightColor: PALETTE.border }]}>
       <View style={styles.brandBox}>
         <View style={{ flex: 1 }}>
           <Text variant="titleSmall" style={{ color: '#FFFFFF', fontWeight: '700' }}>
-            MCAET ERP Portal
+            {t('app.title')}
           </Text>
           <Text variant="labelSmall" style={{ color: 'rgba(255,255,255,0.82)' }} numberOfLines={1}>
             {userName} ({role.toUpperCase()})
           </Text>
         </View>
+        <Pressable
+          onPress={toggleLanguage}
+          accessibilityLabel="Toggle Language English or Hindi"
+          style={{
+            paddingHorizontal: 8,
+            paddingVertical: 4,
+            borderRadius: 6,
+            backgroundColor: 'rgba(255,255,255,0.2)',
+            marginRight: isModal ? 4 : 0,
+          }}>
+          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+            {language === 'en' ? 'हिन्दी' : 'ENG'}
+          </Text>
+        </Pressable>
         {isModal ? (
           <IconButton icon="close" iconColor="#FFFFFF" size={18} onPress={() => setDrawerOpen(false)} />
         ) : null}
@@ -101,6 +146,7 @@ export const ErpSidebarShell: React.FC<ErpSidebarShellProps> = ({
           const active =
             currentRouteName === item.screen ||
             (item.tabTarget && currentRouteName === item.tabTarget);
+          const translatedLabel = item.label.startsWith('nav.') ? t(item.label) : item.label;
           return (
             <Pressable
               key={item.key}
@@ -126,7 +172,7 @@ export const ErpSidebarShell: React.FC<ErpSidebarShellProps> = ({
                   { color: active ? PALETTE.primary : theme.colors.onSurface },
                   active && { fontWeight: '700' },
                 ]}>
-                {item.label}
+                {translatedLabel}
               </Text>
             </Pressable>
           );

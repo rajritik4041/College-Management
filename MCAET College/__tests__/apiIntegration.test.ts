@@ -2,13 +2,21 @@ import { AxiosError } from 'axios';
 import { apiClient, normalizeApiError } from '../src/services/apiClient';
 import {
   adminApi,
+  alumniApi,
   analyticsApi,
   attendanceApi,
+  certificateApi,
+  curriculumApi,
   documentApi,
+  examinationApi,
+  grievanceApi,
   helpdeskApi,
   idCardApi,
   noticeApi,
+  placementApi,
+  scholarshipApi,
   studentApi,
+  systemOpsApi,
   timetableApi,
 } from '../src/services/api';
 import { useAuthStore } from '../src/store/authStore';
@@ -141,6 +149,36 @@ describe('API Integration, Upload Progress, Error Handling & Auth Store', () => 
     expect(an.student_analytics.total_students).toBe(42);
     const tkt = await helpdeskApi.createTicket({ category: 'Name correction', subject: 'Test', description: 'Fix spelling' });
     expect(tkt.ticket_id).toBe('MCAET-TKT-ABC123');
+
+    getSpy.mockRestore();
+    postSpy.mockRestore();
+  });
+
+  test('calls Phase 3 modules (exams, certificates, curriculum, scholarships, placements, alumni, grievances, systemOps)', async () => {
+    const getSpy = jest.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      if (url === '/examinations/my') return { data: { success: true, data: [{ id: 'ex1', exam_session_name: 'End Sem' }] } } as any;
+      if (url === '/certificates/my') return { data: { success: true, data: [{ id: 'c1', application_number: 'MCAET-CERT-111' }] } } as any;
+      if (url === '/curriculum/my') return { data: { success: true, data: { subjects: [{ subject_code: 'CS101' }] } } } as any;
+      if (url === '/scholarships') return { data: { success: true, data: [{ id: 'sch1', title: 'UP Merit' }] } } as any;
+      if (url === '/placements/stats') return { data: { success: true, data: { open_opportunities: 3 } } } as any;
+      if (url === '/alumni/directory') return { data: { success: true, data: [{ id: 'a1', full_name: 'Alumni 1' }] } } as any;
+      if (url === '/admin/global-search') return { data: { success: true, data: { total_students: 5, students: [], faculty: [] } } } as any;
+      if (url === '/admin/system/health-metrics') return { data: { success: true, data: { database_connected: true } } } as any;
+      return { data: { success: true, data: {} } } as any;
+    });
+    const postSpy = jest.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { success: true, data: { ticket_id: 'MCAET-GRV-ABC123' } },
+    } as any);
+
+    expect((await examinationApi.listMyExams())[0].id).toBe('ex1');
+    expect((await certificateApi.listMyRequests())[0].application_number).toBe('MCAET-CERT-111');
+    expect((await curriculumApi.getMyCurriculum()).subjects[0].subject_code).toBe('CS101');
+    expect((await scholarshipApi.listScholarships())[0].id).toBe('sch1');
+    expect((await placementApi.getStats()).open_opportunities).toBe(3);
+    expect((await alumniApi.listDirectory())[0].full_name).toBe('Alumni 1');
+    expect((await systemOpsApi.globalSearch({ q: 'Aarav' })).total_students).toBe(5);
+    expect((await systemOpsApi.getHealthMetrics()).database_connected).toBe(true);
+    expect((await grievanceApi.createGrievance({ category: 'Academic Issues', subject: 'S', description: 'Long desc' })).ticket_id).toBe('MCAET-GRV-ABC123');
 
     getSpy.mockRestore();
     postSpy.mockRestore();

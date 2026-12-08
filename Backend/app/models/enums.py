@@ -70,6 +70,12 @@ class DocumentType(str, Enum):
     PROFESSOR_PROFILE_PHOTO = "professor_profile_photo"
     NOTICE_ATTACHMENT = "notice_attachment"
     SUPPORT_ATTACHMENT = "support_attachment"
+    EXAM_DOC = "exam_doc"
+    ISSUED_CERTIFICATE = "issued_certificate"
+    SCHOLARSHIP_DOC = "scholarship_doc"
+    PLACEMENT_RESUME = "placement_resume"
+    GRIEVANCE_DOC = "grievance_doc"
+    COLLEGE_LOGO = "college_logo"
     OTHER = "other"
 
 
@@ -87,6 +93,12 @@ class NotificationCategory(str, Enum):
     ATTENDANCE = "attendance"
     HELPDESK = "helpdesk"
     ID_CARD = "id_card"
+    EXAMINATION = "examination"
+    CERTIFICATE = "certificate"
+    SCHOLARSHIP = "scholarship"
+    PLACEMENT = "placement"
+    ALUMNI = "alumni"
+    GRIEVANCE = "grievance"
 
 
 class NoticeCategory(str, Enum):

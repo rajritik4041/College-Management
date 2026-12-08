@@ -68,6 +68,12 @@ npm test -- --watchAll=false
 ## 5. ERP Role Modules & Responsive Navigation
 
 Authenticated users automatically receive a responsive role-scoped navigation rail (`ErpSidebar` on desktop widths `>= 960px` and modal ERP menu + bottom tabs on mobile):
-- **Admin:** Dashboard, Students, Faculty, Approvals, Academic Records, Documents, Attendance Reports, Notices, Timetable & Calendar, Helpdesk, Institutional Analytics, Bulk Student Import, Data Export, Audit Logs, Settings.
-- **Faculty:** Dashboard, My Students, Subject Attendance Marking, Scoped Notices, Timetable & Calendar, Academic Records, Document Verification, Student Requests.
-- **Student:** Dashboard (with 8-item Profile Completion & Verification tracker), My Profile, Academic Records, Semester Results (with Mandatory Marksheet & Consolidated Academic Summary PDF), Documents, Attendance, Timetable & Calendar, Notices, Notifications & Preferences, QR Digital ID Card, Helpdesk, Settings.
+- **Admin:** Dashboard, Students, Faculty, Approvals, Academic Records, Documents, Attendance Reports, Notices, Timetable & Calendar, Helpdesk, Institutional Analytics, Bulk Student Import, Data Export, Audit Logs, **Examinations**, **Certificates**, **Curriculum & Faculty Workload**, **Scholarships**, **Placements**, **Grievances/Feedback & Alumni Review**, **Global Search & Saved Filters**, **Backups & System Health**, Settings.
+- **Faculty:** Dashboard, My Students, Subject Attendance Marking, Scoped Notices, Timetable & Calendar, Academic Records, Document Verification, Student Requests, **Exam Verification**, **Teaching Load & Subjects**, **Department Grievances**.
+- **Student:** Dashboard (with 8-item Profile Completion & Verification tracker), My Profile, Academic Records, Semester Results (with Mandatory Marksheet & Consolidated Academic Summary PDF), Documents, Attendance, Timetable & Calendar, Notices, Notifications & Preferences, QR Digital ID Card, **Examinations & Admit Card PDF**, **Online Certificates**, **Curriculum**, **Scholarships**, **Placements & Resume**, **Alumni Network & Privacy Consent**, **Feedback & Grievances**, Helpdesk, Settings.
+
+---
+
+## 6. Multilingual Interface (English / Hindi)
+- Switch dynamically between **English** and **हिन्दी (Hindi)** from **Settings -> Portal Interface Language** or directly from the `हिन्दी / ENG` button in the navigation sidebar (`src/store/i18nStore.ts` + `src/i18n/translations.ts`).
+- Navigation labels, headings, module titles, buttons, and common system/validation error messages localize while official student names, enrollment numbers, subject codes, marks, and uploaded PDF certificates remain untouched.

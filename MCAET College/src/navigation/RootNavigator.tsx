@@ -20,15 +20,22 @@ import { SplashScreen } from '../screens/common/SplashScreen';
 import { StaffHelpdeskScreen } from '../screens/common/StaffHelpdeskScreen';
 import { StaffNoticesScreen } from '../screens/common/StaffNoticesScreen';
 import { StudentRegisterScreen } from '../screens/common/StudentRegisterScreen';
+import { FeedbackGrievanceScreen } from '../screens/common/FeedbackGrievanceScreen';
 
 // Student screens
 import { AddSemesterResultScreen } from '../screens/student/AddSemesterResultScreen';
+import { AlumniScreen } from '../screens/student/AlumniScreen';
 import { CalendarTimetableScreen } from '../screens/student/CalendarTimetableScreen';
+import { CertificatesScreen } from '../screens/student/CertificatesScreen';
 import { CorrectionRequestsScreen } from '../screens/student/CorrectionRequestsScreen';
+import { CurriculumScreen } from '../screens/student/CurriculumScreen';
 import { DigitalIdCardScreen } from '../screens/student/DigitalIdCardScreen';
 import { DocumentsScreen } from '../screens/student/DocumentsScreen';
+import { ExaminationsScreen } from '../screens/student/ExaminationsScreen';
 import { HelpdeskScreen } from '../screens/student/HelpdeskScreen';
 import { NoticesScreen } from '../screens/student/NoticesScreen';
+import { PlacementsScreen } from '../screens/student/PlacementsScreen';
+import { ScholarshipsScreen } from '../screens/student/ScholarshipsScreen';
 import { SemesterResultsScreen } from '../screens/student/SemesterResultsScreen';
 import { StudentAttendanceScreen } from '../screens/student/StudentAttendanceScreen';
 import { StudentDashboardScreen } from '../screens/student/StudentDashboardScreen';
@@ -48,18 +55,26 @@ import { VerificationHistoryScreen } from '../screens/professor/VerificationHist
 
 // Admin screens
 import { AdminAcademicConfigScreen } from '../screens/admin/AdminAcademicConfigScreen';
+import { AdminAlumniGrievanceScreen } from '../screens/admin/AdminAlumniGrievanceScreen';
 import { AdminAnalyticsScreen } from '../screens/admin/AdminAnalyticsScreen';
 import { AdminAttendanceReportsScreen } from '../screens/admin/AdminAttendanceReportsScreen';
 import { AdminAuditLogsScreen } from '../screens/admin/AdminAuditLogsScreen';
 import { AdminBulkImportScreen } from '../screens/admin/AdminBulkImportScreen';
 import { AdminCalendarTimetableScreen } from '../screens/admin/AdminCalendarTimetableScreen';
+import { AdminCertificatesScreen } from '../screens/admin/AdminCertificatesScreen';
 import { AdminCorrectionsScreen } from '../screens/admin/AdminCorrectionsScreen';
+import { AdminCurriculumScreen } from '../screens/admin/AdminCurriculumScreen';
 import { AdminDashboardScreen } from '../screens/admin/AdminDashboardScreen';
 import { AdminDocumentsScreen } from '../screens/admin/AdminDocumentsScreen';
+import { AdminExaminationsScreen } from '../screens/admin/AdminExaminationsScreen';
+import { AdminGlobalSearchScreen } from '../screens/admin/AdminGlobalSearchScreen';
+import { AdminPlacementsScreen } from '../screens/admin/AdminPlacementsScreen';
 import { AdminProfessorManagementScreen } from '../screens/admin/AdminProfessorManagementScreen';
 import { AdminReportsScreen } from '../screens/admin/AdminReportsScreen';
+import { AdminScholarshipsScreen } from '../screens/admin/AdminScholarshipsScreen';
 import { AdminStudentDetailScreen } from '../screens/admin/AdminStudentDetailScreen';
 import { AdminStudentManagementScreen } from '../screens/admin/AdminStudentManagementScreen';
+import { AdminSystemBackupScreen } from '../screens/admin/AdminSystemBackupScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -208,6 +223,13 @@ export const RootNavigator: React.FC = () => {
             <Stack.Screen name="StudentNotices" component={NoticesScreen} />
             <Stack.Screen name="DigitalIdCard" component={DigitalIdCardScreen} />
             <Stack.Screen name="StudentHelpdesk" component={HelpdeskScreen} />
+            <Stack.Screen name="Examinations" component={ExaminationsScreen} />
+            <Stack.Screen name="Certificates" component={CertificatesScreen} />
+            <Stack.Screen name="Curriculum" component={CurriculumScreen} />
+            <Stack.Screen name="Scholarships" component={ScholarshipsScreen} />
+            <Stack.Screen name="Placements" component={PlacementsScreen} />
+            <Stack.Screen name="Alumni" component={AlumniScreen} />
+            <Stack.Screen name="FeedbackGrievance" component={FeedbackGrievanceScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="AccountStatus" component={AccountStatusScreen} />
           </>
@@ -220,6 +242,10 @@ export const RootNavigator: React.FC = () => {
             <Stack.Screen name="FacultyNotices" component={StaffNoticesScreen} />
             <Stack.Screen name="CalendarTimetable" component={CalendarTimetableScreen} />
             <Stack.Screen name="FacultyHelpdesk" component={StaffHelpdeskScreen} />
+            <Stack.Screen name="FacultyExaminations" component={AdminExaminationsScreen} />
+            <Stack.Screen name="FacultyCurriculum" component={AdminCurriculumScreen} />
+            <Stack.Screen name="FacultyGrievances" component={AdminAlumniGrievanceScreen} />
+            <Stack.Screen name="FeedbackGrievance" component={FeedbackGrievanceScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="AccountStatus" component={AccountStatusScreen} />
           </>
@@ -238,6 +264,14 @@ export const RootNavigator: React.FC = () => {
             <Stack.Screen name="AdminBulkImport" component={AdminBulkImportScreen} />
             <Stack.Screen name="AdminReports" component={AdminReportsScreen} />
             <Stack.Screen name="AdminAuditLogs" component={AdminAuditLogsScreen} />
+            <Stack.Screen name="AdminExaminations" component={AdminExaminationsScreen} />
+            <Stack.Screen name="AdminCertificates" component={AdminCertificatesScreen} />
+            <Stack.Screen name="AdminCurriculum" component={AdminCurriculumScreen} />
+            <Stack.Screen name="AdminScholarships" component={AdminScholarshipsScreen} />
+            <Stack.Screen name="AdminPlacements" component={AdminPlacementsScreen} />
+            <Stack.Screen name="AdminAlumniGrievance" component={AdminAlumniGrievanceScreen} />
+            <Stack.Screen name="AdminGlobalSearch" component={AdminGlobalSearchScreen} />
+            <Stack.Screen name="AdminSystemBackup" component={AdminSystemBackupScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="AccountStatus" component={AccountStatusScreen} />
           </>

@@ -6,12 +6,14 @@ import { ResponsiveContainer } from '../../components/ResponsiveLayout';
 import { ENV } from '../../config/env';
 import { useAuthStore } from '../../store/authStore';
 import { useThemeStore } from '../../store/themeStore';
+import { useT } from '../../store/i18nStore';
 import { PALETTE } from '../../theme/theme';
 
 export const SettingsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const theme = useTheme();
   const { user, catalog, logout } = useAuthStore();
   const { isDark, toggleTheme } = useThemeStore();
+  const { language, setLanguage, t } = useT();
 
   const contacts = catalog?.institution?.public_contacts;
 
@@ -23,12 +25,28 @@ export const SettingsScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
           <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
             <Card.Content>
               <Text variant="titleMedium" style={{ fontWeight: '700', color: PALETTE.primary }}>
-                Preferences
+                {t('settings.preferences')}
               </Text>
               <List.Item
-                title="Dark Mode"
-                description="Switch between official light & dark portal themes"
+                title={t('settings.darkTheme')}
+                description={t('settings.darkThemeDesc')}
                 right={() => <Switch value={isDark} onValueChange={toggleTheme} />}
+              />
+              <Divider />
+              <List.Item
+                title={t('settings.languageTitle')}
+                description={t('settings.languageDesc')}
+                left={props => <List.Icon {...props} icon="translate" />}
+                right={() => (
+                  <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                    <Button mode={language === 'en' ? 'contained' : 'outlined'} compact onPress={() => setLanguage('en')}>
+                      EN
+                    </Button>
+                    <Button mode={language === 'hi' ? 'contained' : 'outlined'} compact onPress={() => setLanguage('hi')}>
+                      हिन्दी
+                    </Button>
+                  </View>
+                )}
               />
               <Divider />
               <List.Item
@@ -43,7 +61,7 @@ export const SettingsScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
           <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
             <Card.Content style={{ gap: 6 }}>
               <Text variant="titleMedium" style={{ fontWeight: '700', color: PALETTE.primary }}>
-                Official College Details
+                {t('settings.institution')}
               </Text>
               <Text variant="bodyMedium" style={{ fontWeight: '600' }}>
                 Mahamaya College of Agricultural Engineering &amp; Technology (MCAET)

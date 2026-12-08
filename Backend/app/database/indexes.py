@@ -114,6 +114,62 @@ async def ensure_indexes(db: Any) -> None:
     await db["bulk_import_logs"].create_index([("created_at", DESCENDING)], name="idx_bulk_import_created")
     await db["bulk_import_logs"].create_index([("imported_by_user_id", ASCENDING)], name="idx_bulk_import_actor")
 
+    await db["examinations"].create_index(
+        [("academic_session", ASCENDING), ("exam_session_name", ASCENDING), ("programme_code", ASCENDING), ("department_code", ASCENDING), ("semester_number", ASCENDING)],
+        name="idx_exams_scope",
+    )
+    await db["examination_applications"].create_index(
+        [("examination_id", ASCENDING), ("student_id", ASCENDING)],
+        unique=True,
+        name="uq_exam_app_student",
+    )
+    await db["certificate_requests"].create_index([("application_number", ASCENDING)], unique=True, name="uq_cert_app_no")
+    await db["certificate_requests"].create_index([("student_id", ASCENDING), ("status", ASCENDING)], name="idx_cert_student_status")
+    await db["issued_certificates"].create_index([("certificate_request_id", ASCENDING)], unique=True, name="uq_issued_cert_req")
+
+    await db["subjects"].create_index(
+        [("subject_code", ASCENDING), ("academic_session", ASCENDING), ("programme_code", ASCENDING)],
+        unique=True,
+        name="uq_subject_session_prog",
+    )
+    await db["curriculum"].create_index(
+        [("academic_session", ASCENDING), ("department_code", ASCENDING), ("programme_code", ASCENDING), ("semester_number", ASCENDING)],
+        unique=True,
+        name="uq_curriculum_snapshot",
+    )
+    await db["faculty_subject_allocations"].create_index(
+        [("faculty_id", ASCENDING), ("subject_id", ASCENDING), ("section_name", ASCENDING), ("academic_session", ASCENDING)],
+        unique=True,
+        name="uq_faculty_subj_alloc",
+    )
+
+    await db["scholarships"].create_index([("status", ASCENDING), ("closing_date", ASCENDING)], name="idx_scholarships_status_close")
+    await db["scholarship_applications"].create_index(
+        [("scholarship_id", ASCENDING), ("student_id", ASCENDING)],
+        unique=True,
+        name="uq_scholarship_app_student",
+    )
+
+    await db["placement_profiles"].create_index([("student_id", ASCENDING)], unique=True, name="uq_placement_profile_student")
+    await db["placement_opportunities"].create_index([("status", ASCENDING), ("deadline", ASCENDING)], name="idx_placement_opp_status")
+    await db["placement_applications"].create_index(
+        [("opportunity_id", ASCENDING), ("student_id", ASCENDING)],
+        unique=True,
+        name="uq_placement_app_student",
+    )
+
+    await db["alumni"].create_index([("email", ASCENDING)], unique=True, name="uq_alumni_email")
+    await db["alumni"].create_index([("user_id", ASCENDING)], name="idx_alumni_user")
+    await db["alumni"].create_index([("verification_status", ASCENDING), ("graduation_year", DESCENDING)], name="idx_alumni_status_yr")
+    await db["alumni_events"].create_index([("event_date", ASCENDING)], name="idx_alumni_events_date")
+
+    await db["feedback"].create_index([("category", ASCENDING), ("created_at", DESCENDING)], name="idx_feedback_cat_date")
+    await db["grievance_tickets"].create_index([("ticket_id", ASCENDING)], unique=True, name="uq_grievance_ticket_id")
+    await db["grievance_tickets"].create_index([("assigned_department", ASCENDING), ("status", ASCENDING)], name="idx_grievance_dept_status")
+
+    await db["saved_report_filters"].create_index([("user_id", ASCENDING), ("created_at", DESCENDING)], name="idx_saved_filters_user")
+    await db["backup_logs"].create_index([("created_at", DESCENDING)], name="idx_backup_logs_created")
+
     await db["audit_logs"].create_index([("created_at", DESCENDING)], name="idx_audit_created")
     await db["audit_logs"].create_index([("actor_user_id", ASCENDING), ("action", ASCENDING)], name="idx_audit_actor_action")
     await db["system_settings"].create_index([("key", ASCENDING)], unique=True, name="uq_system_settings_key")

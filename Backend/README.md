@@ -127,6 +127,39 @@ Defined in `app/database/indexes.py` and created automatically at startup:
 ### ERP Collections Added (`app/database/indexes.py`)
 `notices`, `notification_preferences`, `academic_calendar`, `timetables`, `attendance`, `support_tickets`, `id_cards`, `bulk_import_logs` (alongside `notifications` & `audit_logs`).
 
+### Phase 3 Institutional Modules (`/api/v1`)
+- **Examinations (`/examinations`):**
+  - `GET /examinations/my`, `POST /examinations/{exam_id}/apply`, `GET /examinations/applications/{app_id}/admit-card/pdf`
+  - `GET/POST/PUT /examinations`, `GET /examinations/{exam_id}/applications`, `POST /examinations/applications/{app_id}/verify`, `POST /examinations/{exam_id}/publish-results`
+  - Evaluates configurable rules (`min_attendance_pct`, `require_profile_approved`, `require_minimum_marked_classes`, `max_allowed_backlogs`, deadline).
+- **Online Certificates (`/certificates`):**
+  - `POST /certificates`, `GET /certificates/my`, `GET /certificates`, `POST /certificates/{request_id}/review`, `GET /certificates/{request_id}/download-url`
+  - Unique `MCAET-CERT-XXXXXX`; enforces real staff-uploaded PDF (`issued_certificate_doc_id`) before marking `Issued`.
+- **Subject & Curriculum (`/curriculum`):**
+  - `GET /curriculum/my`, `GET/POST /curriculum/subjects`, `GET/PUT /curriculum/snapshots`, `POST /curriculum/allocations`, `GET /curriculum/faculty-workload`
+  - Historical session snapshots (`2026-27` vs `2027-28`) remain isolated cleanly.
+- **Scholarships (`/scholarships`):**
+  - `GET/POST/PUT /scholarships`, `POST /scholarships/{id}/apply`, `GET /scholarships/applications`, `POST /scholarships/applications/{app_id}/review`
+  - Advisory eligibility notice never auto-approves incomplete student profiles.
+- **Placements & Internships (`/placements`):**
+  - `GET/PUT /placements/profile/me`, `GET/POST/PUT /placements/opportunities`, `POST /placements/opportunities/{id}/apply`, `GET /placements/applications/my`, `GET /placements/opportunities/{id}/applications` (Admin-only for resumes & candidate contacts), `POST /placements/applications/{id}/status`, `GET /placements/candidates`, `GET /placements/stats`
+- **Alumni Network (`/alumni`):**
+  - `POST /alumni/register` (historical `enrollment_number` match), `GET /alumni/me`, `PUT /alumni/me/consent`, `POST /alumni/{id}/verify`, `GET /alumni/directory` (strict opt-in `public_consent`), `GET/POST/DELETE /alumni/events`
+- **Feedback & Grievances (`/feedback`, `/grievances`):**
+  - `POST/GET /feedback`, `POST /grievances`, `GET /grievances/my`, `GET /grievances/track/{ticket_id}`, `GET /grievances`, `POST /grievances/{id}/respond`
+  - Genuine anonymity omits `user_id`, `student_id`, and all PII on write and blocks personal document attachment on anonymous tickets.
+- **Global Search, Saved Filters, Health & Private Backups:**
+  - `GET /admin/global-search`, `GET/POST/DELETE /reports/saved-filters`, `GET /admin/system/health-metrics`
+  - `POST/GET /admin/system/backups`, `GET /admin/system/backups/{id}/download`, `POST /admin/system/backups/{id}/restore` (stored solely in `.gitignore`-excluded `Backend/.private_backups/`, verified by SHA-256 checksum & logged to `audit_logs`).
+
+### Phase 3 Collections Added (`app/database/indexes.py`)
+`examinations`, `examination_applications`, `certificate_requests`, `issued_certificates`, `subjects`, `curriculum`, `faculty_subject_allocations`, `scholarships`, `scholarship_applications`, `placement_profiles`, `placement_opportunities`, `placement_applications`, `alumni`, `alumni_events`, `feedback`, `grievance_tickets`, `saved_report_filters`, `backup_logs`.
+
+### Backup & Recovery Operations Guide
+1. **Creating a Backup:** Sign in as Admin and navigate to **Backups & System Health** (`POST /api/v1/admin/system/backups`). The server exports serialized snapshots into private local storage (`Backend/.private_backups/`), computes a SHA-256 digest, and writes an immutable entry in `backup_logs`.
+2. **Offsite Copy:** Click **Download** (`GET /api/v1/admin/system/backups/{id}/download`) and store the `.json` file securely offsite (never commit backups to Git).
+3. **Verifying & Restoring:** Upload/select an intact archive, click **Verify SHA-256 & Restore** (`POST /api/v1/admin/system/backups/{id}/restore` with `confirm_restore: true`). The backend recomputes SHA-256 before writing any collection and records `database_backup_restored` in `audit_logs`.
+
 ---
 
 ## 4. Production Deployment Guides
@@ -172,3 +205,7 @@ Use `Backend/render.yaml` or configure a Render Web Service:
 - [x] Verified semester results locked (`is_locked=true`) against silent modification
 - [x] File magic-byte + MIME + 5 MB validation before Cloudinary authenticated upload
 - [x] SlowAPI rate limiting on auth/OTP endpoints + Pydantic v2 validation + sanitized audit logs
+- [x] Genuine anonymous feedback & grievance storage (omits user/student IDs and blocks PII attachments)
+- [x] Placement resume & candidate contact RBAC restriction to authorized Admin/Placement personnel
+- [x] Alumni strict opt-in `public_consent` directory field filtering for student viewers
+- [x] Private Admin-only database backups with SHA-256 verification and restore audit logging

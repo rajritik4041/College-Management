@@ -15,7 +15,7 @@ logger = logging.getLogger("mcaet.cloudinary")
 ALLOWED_IMAGE_MIMES: Set[str] = {"image/jpeg", "image/jpg", "image/png"}
 ALLOWED_DOC_MIMES: Set[str] = {"application/pdf", "image/jpeg", "image/jpg", "image/png"}
 
-PHOTO_DOC_TYPES: Set[str] = {"profile_photo", "professor_profile_photo"}
+PHOTO_DOC_TYPES: Set[str] = {"profile_photo", "professor_profile_photo", "college_logo"}
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 

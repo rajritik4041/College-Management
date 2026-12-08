@@ -9,3 +9,5 @@ Thumbs.db
 node_modules/
 __pycache__/
 .pytest_cache/
+.private_backups/
+Backend/.private_backups/

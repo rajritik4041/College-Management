@@ -76,7 +76,22 @@ async def seed_institutional_config(db: Any) -> None:
         "public_faculty_directory_reference": PUBLIC_FACULTY_DIRECTORY_REFERENCE,
         "allow_student_registration": True,
         "allow_professor_registration": True,
+        "require_admin_approval_for_student": True,
+        "require_admin_approval_for_faculty": True,
         "max_document_size_mb": 5,
+        "college_logo_doc_id": None,
+        "notification_defaults": {"in_app_enabled": True, "email_enabled": True},
+        "data_retention_days": {"audit_logs": 1095, "backups": 365},
+        "enabled_modules": {
+            "examinations": True,
+            "certificates": True,
+            "curriculum": True,
+            "scholarships": True,
+            "placements": True,
+            "alumni": True,
+            "feedback_grievance": True,
+            "multilingual": True,
+        },
     }
     for key, value in default_settings.items():
         await db["system_settings"].update_one(

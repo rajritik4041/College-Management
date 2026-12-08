@@ -17,6 +17,10 @@ const DOC_TYPES = [
   { label: 'Semester Marksheet', value: 'semester_marksheet' },
   { label: 'Admission Document', value: 'admission_document' },
   { label: 'PhD Research Certificate', value: 'phd_certificate' },
+  { label: 'Placement / Internship Resume', value: 'placement_resume' },
+  { label: 'Scholarship Supporting Document', value: 'scholarship_doc' },
+  { label: 'Examination Supporting Document', value: 'exam_doc' },
+  { label: 'Grievance Evidence Document', value: 'grievance_doc' },
   { label: 'Other Institutional Document', value: 'other' },
 ];
 
