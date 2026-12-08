@@ -57,6 +57,15 @@ def create_app(*, enable_lifespan: bool = True) -> FastAPI:
     register_exception_handlers(app)
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 
+    @app.get("/", tags=["Health"])
+    async def root_info() -> Dict[str, Any]:
+        return {
+            "service": settings.APP_NAME,
+            "status": "running",
+            "health": "/health",
+            "api_prefix": settings.API_V1_PREFIX,
+        }
+
     @app.get("/health", tags=["Health"])
     async def health_check() -> Dict[str, Any]:
         db_status = "unknown"
