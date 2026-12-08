@@ -1,6 +1,7 @@
 import asyncio
 import html
 import logging
+from email.utils import parseaddr
 from typing import Any, Callable, Dict, Optional
 
 import resend
@@ -66,8 +67,10 @@ def _wrap_html_template(title: str, subtitle: str, body_html: str) -> str:
 class EmailService:
     async def send_email(self, to_email: str, subject: str, html_body: str, template_name: str) -> bool:
         settings = get_settings()
+        _, parsed_from = parseaddr(settings.RESEND_FROM_EMAIL)
+        from_email = (parsed_from or settings.RESEND_FROM_EMAIL).strip()
         payload = {
-            "from": f"{settings.RESEND_FROM_NAME} <{settings.RESEND_FROM_EMAIL}>",
+            "from": f"{settings.RESEND_FROM_NAME} <{from_email}>",
             "to": [to_email],
             "subject": subject,
             "html": html_body,
