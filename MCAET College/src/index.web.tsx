@@ -2,7 +2,9 @@
 import { AppRegistry } from 'react-native';
 import iconFont from 'react-native-vector-icons/Fonts/MaterialCommunityIcons.ttf';
 import App from '../App';
-import { name as appName } from '../app.json';
+import appConfig from '../app.json';
+
+const appName = appConfig.name;
 
 // Inject MaterialCommunityIcons font for Web browser rendering
 if (typeof document !== 'undefined') {

@@ -9,16 +9,19 @@ const babelLoaderConfig = {
   include: [
     path.resolve(appDirectory, 'App.tsx'),
     path.resolve(appDirectory, 'src'),
-    path.resolve(appDirectory, 'node_modules/react-native-vector-icons'),
-    path.resolve(appDirectory, 'node_modules/react-native-paper'),
-    path.resolve(appDirectory, 'node_modules/react-native-safe-area-context'),
-    path.resolve(appDirectory, 'node_modules/@react-navigation'),
   ],
   use: {
     loader: 'babel-loader',
     options: {
       cacheDirectory: false,
-      presets: ['@react-native/babel-preset'],
+      presets: [
+        [
+          '@react-native/babel-preset',
+          {
+            disableImportExportTransform: true,
+          },
+        ],
+      ],
     },
   },
 };
@@ -61,6 +64,12 @@ module.exports = (_env, argv) => {
     },
     module: {
       rules: [
+        {
+          test: /\.m?js$/,
+          resolve: {
+            fullySpecified: false,
+          },
+        },
         babelLoaderConfig,
         {
           test: /\.ttf$/,
