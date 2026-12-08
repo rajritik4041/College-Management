@@ -1,8 +1,9 @@
 from contextlib import asynccontextmanager
 from typing import Any, Dict
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.v1.router import api_router
@@ -45,6 +46,24 @@ def create_app(*, enable_lifespan: bool = True) -> FastAPI:
     )
 
     app.state.limiter = limiter
+
+    @app.middleware("http")
+    async def cors_safe_exception_middleware(request: Request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "success": False,
+                    "error": {
+                        "code": "INTERNAL_SERVER_ERROR",
+                        "message": f"Server error ({type(exc).__name__}): {str(exc) if not settings.is_production else 'Check server logs.'}",
+                    },
+                },
+            )
+
     app.add_middleware(SlowAPIMiddleware)
     app.add_middleware(
         CORSMiddleware,
