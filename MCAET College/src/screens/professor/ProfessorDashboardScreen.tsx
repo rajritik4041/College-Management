@@ -131,6 +131,20 @@ export const ProfessorDashboardScreen: React.FC<{ navigation: any }> = ({ naviga
                       History
                     </Button>
                   </View>
+                  <ResponsiveGrid columns={4} style={{ marginTop: 6 }}>
+                    <Button mode="outlined" icon="calendar-check" onPress={() => navigation.navigate('FacultyAttendance')}>
+                      Attendance
+                    </Button>
+                    <Button mode="outlined" icon="bullhorn" onPress={() => navigation.navigate('FacultyNotices')}>
+                      Notices
+                    </Button>
+                    <Button mode="outlined" icon="calendar-clock" onPress={() => navigation.navigate('CalendarTimetable')}>
+                      Timetable
+                    </Button>
+                    <Button mode="outlined" icon="lifebuoy" onPress={() => navigation.navigate('FacultyHelpdesk')}>
+                      Helpdesk
+                    </Button>
+                  </ResponsiveGrid>
                 </Card.Content>
               </Card>
 

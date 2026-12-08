@@ -174,6 +174,22 @@ export interface StudentFullBundle {
   approval_history?: Array<Record<string, any>>;
   correction_requests?: Array<Record<string, any>>;
   verification_records?: Array<Record<string, any>>;
+  profile_completion?: ProfileCompletionData;
+}
+
+export interface ProfileCompletionItem {
+  key: string;
+  label: string;
+  status: string;
+  required: boolean;
+  remarks?: string | null;
+}
+
+export interface ProfileCompletionData {
+  completion_percentage: number;
+  verification_percentage: number;
+  items: ProfileCompletionItem[];
+  action_required: string[];
 }
 
 export interface ExportFieldDefinition {
@@ -197,4 +213,136 @@ export interface NotificationItem {
   category: string;
   is_read: boolean;
   created_at: string;
+}
+
+export interface NotificationPreferences {
+  in_app_enabled: boolean;
+  email_enabled: boolean;
+  categories: Record<string, boolean>;
+}
+
+export interface NoticeItem {
+  id: string;
+  title: string;
+  content: string;
+  category: 'general' | 'important' | 'examination' | 'academic';
+  target_audience: string;
+  target_departments: string[];
+  target_programmes: string[];
+  target_semesters: number[];
+  target_sections: string[];
+  is_pinned: boolean;
+  is_published: boolean;
+  is_expired?: boolean;
+  is_scheduled?: boolean;
+  is_previous?: boolean;
+  publish_at?: string | null;
+  expires_at?: string | null;
+  attachment_doc_id?: string | null;
+  attachment_filename?: string | null;
+  created_by_name?: string;
+  created_by_role?: string;
+  created_at: string;
+}
+
+export interface CalendarEventItem {
+  id: string;
+  title: string;
+  description: string;
+  event_type: string;
+  academic_session: string;
+  start_date: string;
+  end_date: string;
+  department_code?: string | null;
+  programme_code?: string | null;
+  semester_number?: number | null;
+}
+
+export interface TimetableSlotItem {
+  id: string;
+  department_code: string;
+  programme_code: string;
+  semester_number: number;
+  section_name: string;
+  academic_session: string;
+  subject_name: string;
+  subject_code: string;
+  faculty_id: string;
+  faculty_name: string;
+  classroom: string;
+  day_of_week: string;
+  start_time: string;
+  end_time: string;
+}
+
+export interface AttendanceRosterStudent {
+  student_id: string;
+  full_name: string;
+  enrollment_number: string;
+  existing_record_id?: string | null;
+  existing_status?: 'present' | 'absent' | null;
+}
+
+export interface StudentAttendanceSummary {
+  overall: {
+    total_classes: number;
+    attended_classes: number;
+    absent_classes: number;
+    percentage: number;
+  };
+  subject_wise: Array<{
+    subject_code: string;
+    subject_name: string;
+    semester_number: number;
+    total_classes: number;
+    attended_classes: number;
+    absent_classes: number;
+    percentage: number;
+  }>;
+  history: Array<Record<string, any>>;
+}
+
+export interface SupportTicketItem {
+  id: string;
+  ticket_id: string;
+  student_id: string;
+  student_name: string;
+  enrollment_number: string;
+  department_code: string;
+  programme_code: string;
+  category: string;
+  subject: string;
+  description: string;
+  requested_value?: string | null;
+  supporting_doc_id?: string | null;
+  supporting_doc_filename?: string | null;
+  status: string;
+  assigned_authority: string;
+  response_text?: string | null;
+  applied_change?: Record<string, any> | null;
+  history: Array<Record<string, any>>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DigitalIdCardData {
+  id: string;
+  card_number: string;
+  verification_token: string;
+  verification_url: string;
+  qr_data_uri: string;
+  college_name: string;
+  university_name: string;
+  full_name: string;
+  enrollment_number: string;
+  department_code: string;
+  department_name: string;
+  programme_code: string;
+  programme_name: string;
+  admission_year: number;
+  current_semester: number;
+  section_name: string;
+  photo_url?: string | null;
+  is_active: boolean;
+  issued_at: string;
 }

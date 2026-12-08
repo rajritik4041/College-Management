@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { ErpSidebarShell } from '../components/ErpSidebar';
 import { useAuthStore } from '../store/authStore';
 import { PALETTE } from '../theme/theme';
 
@@ -16,13 +17,20 @@ import { OnboardingScreen } from '../screens/common/OnboardingScreen';
 import { ProfessorRegisterScreen } from '../screens/common/ProfessorRegisterScreen';
 import { SettingsScreen } from '../screens/common/SettingsScreen';
 import { SplashScreen } from '../screens/common/SplashScreen';
+import { StaffHelpdeskScreen } from '../screens/common/StaffHelpdeskScreen';
+import { StaffNoticesScreen } from '../screens/common/StaffNoticesScreen';
 import { StudentRegisterScreen } from '../screens/common/StudentRegisterScreen';
 
 // Student screens
 import { AddSemesterResultScreen } from '../screens/student/AddSemesterResultScreen';
+import { CalendarTimetableScreen } from '../screens/student/CalendarTimetableScreen';
 import { CorrectionRequestsScreen } from '../screens/student/CorrectionRequestsScreen';
+import { DigitalIdCardScreen } from '../screens/student/DigitalIdCardScreen';
 import { DocumentsScreen } from '../screens/student/DocumentsScreen';
+import { HelpdeskScreen } from '../screens/student/HelpdeskScreen';
+import { NoticesScreen } from '../screens/student/NoticesScreen';
 import { SemesterResultsScreen } from '../screens/student/SemesterResultsScreen';
+import { StudentAttendanceScreen } from '../screens/student/StudentAttendanceScreen';
 import { StudentDashboardScreen } from '../screens/student/StudentDashboardScreen';
 import { StudentProfileScreen } from '../screens/student/StudentProfileScreen';
 import { StudentWizardScreen } from '../screens/student/StudentWizardScreen';
@@ -30,6 +38,7 @@ import { UploadDocumentScreen } from '../screens/student/UploadDocumentScreen';
 import { VerificationStatusScreen } from '../screens/student/VerificationStatusScreen';
 
 // Professor screens
+import { FacultyAttendanceScreen } from '../screens/professor/FacultyAttendanceScreen';
 import { ProfessorAssignmentsScreen } from '../screens/professor/ProfessorAssignmentsScreen';
 import { ProfessorDashboardScreen } from '../screens/professor/ProfessorDashboardScreen';
 import { ProfessorProfileScreen } from '../screens/professor/ProfessorProfileScreen';
@@ -39,7 +48,11 @@ import { VerificationHistoryScreen } from '../screens/professor/VerificationHist
 
 // Admin screens
 import { AdminAcademicConfigScreen } from '../screens/admin/AdminAcademicConfigScreen';
+import { AdminAnalyticsScreen } from '../screens/admin/AdminAnalyticsScreen';
+import { AdminAttendanceReportsScreen } from '../screens/admin/AdminAttendanceReportsScreen';
 import { AdminAuditLogsScreen } from '../screens/admin/AdminAuditLogsScreen';
+import { AdminBulkImportScreen } from '../screens/admin/AdminBulkImportScreen';
+import { AdminCalendarTimetableScreen } from '../screens/admin/AdminCalendarTimetableScreen';
 import { AdminCorrectionsScreen } from '../screens/admin/AdminCorrectionsScreen';
 import { AdminDashboardScreen } from '../screens/admin/AdminDashboardScreen';
 import { AdminDocumentsScreen } from '../screens/admin/AdminDocumentsScreen';
@@ -144,13 +157,34 @@ const AdminTabs = () => (
 
 export const RootNavigator: React.FC = () => {
   const { isHydrating, isAuthenticated, user } = useAuthStore();
+  const navigationRef = useRef<NavigationContainerRef<any> | null>(null);
+  const [currentRoute, setCurrentRoute] = useState('');
 
   if (isHydrating) {
     return <SplashScreen />;
   }
 
-  return (
-    <NavigationContainer>
+  const handleSidebarNavigate = (screen: string, tabTarget?: string, params?: Record<string, any>) => {
+    const nav = navigationRef.current;
+    if (!nav) return;
+    if (tabTarget) {
+      nav.navigate(screen, { screen: tabTarget, params });
+    } else {
+      nav.navigate(screen, params);
+    }
+  };
+
+  const navContent = (
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={() => {
+        const active = navigationRef.current?.getCurrentRoute()?.name || '';
+        setCurrentRoute(active);
+      }}
+      onStateChange={() => {
+        const active = navigationRef.current?.getCurrentRoute()?.name || '';
+        setCurrentRoute(active);
+      }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!isAuthenticated || !user ? (
           <>
@@ -169,6 +203,11 @@ export const RootNavigator: React.FC = () => {
             <Stack.Screen name="UploadDocument" component={UploadDocumentScreen} />
             <Stack.Screen name="VerificationStatus" component={VerificationStatusScreen} />
             <Stack.Screen name="CorrectionRequests" component={CorrectionRequestsScreen} />
+            <Stack.Screen name="StudentAttendance" component={StudentAttendanceScreen} />
+            <Stack.Screen name="CalendarTimetable" component={CalendarTimetableScreen} />
+            <Stack.Screen name="StudentNotices" component={NoticesScreen} />
+            <Stack.Screen name="DigitalIdCard" component={DigitalIdCardScreen} />
+            <Stack.Screen name="StudentHelpdesk" component={HelpdeskScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="AccountStatus" component={AccountStatusScreen} />
           </>
@@ -177,6 +216,10 @@ export const RootNavigator: React.FC = () => {
             <Stack.Screen name="ProfessorHome" component={ProfessorTabs} />
             <Stack.Screen name="ProfessorStudentDetail" component={ProfessorStudentDetailScreen} />
             <Stack.Screen name="VerificationHistory" component={VerificationHistoryScreen} />
+            <Stack.Screen name="FacultyAttendance" component={FacultyAttendanceScreen} />
+            <Stack.Screen name="FacultyNotices" component={StaffNoticesScreen} />
+            <Stack.Screen name="CalendarTimetable" component={CalendarTimetableScreen} />
+            <Stack.Screen name="FacultyHelpdesk" component={StaffHelpdeskScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="AccountStatus" component={AccountStatusScreen} />
           </>
@@ -187,6 +230,12 @@ export const RootNavigator: React.FC = () => {
             <Stack.Screen name="AdminAcademicConfig" component={AdminAcademicConfigScreen} />
             <Stack.Screen name="AdminCorrections" component={AdminCorrectionsScreen} />
             <Stack.Screen name="AdminDocuments" component={AdminDocumentsScreen} />
+            <Stack.Screen name="AdminNotices" component={StaffNoticesScreen} />
+            <Stack.Screen name="AdminCalendarTimetable" component={AdminCalendarTimetableScreen} />
+            <Stack.Screen name="AdminAttendanceReports" component={AdminAttendanceReportsScreen} />
+            <Stack.Screen name="AdminHelpdesk" component={StaffHelpdeskScreen} />
+            <Stack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} />
+            <Stack.Screen name="AdminBulkImport" component={AdminBulkImportScreen} />
             <Stack.Screen name="AdminReports" component={AdminReportsScreen} />
             <Stack.Screen name="AdminAuditLogs" component={AdminAuditLogsScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
@@ -196,4 +245,18 @@ export const RootNavigator: React.FC = () => {
       </Stack.Navigator>
     </NavigationContainer>
   );
+
+  if (isAuthenticated && user) {
+    return (
+      <ErpSidebarShell
+        role={user.role}
+        userName={user.full_name}
+        currentRouteName={currentRoute}
+        onNavigate={handleSidebarNavigate}>
+        {navContent}
+      </ErpSidebarShell>
+    );
+  }
+
+  return navContent;
 };

@@ -47,7 +47,32 @@ def _matches(doc: Dict[str, Any], query: Dict[str, Any]) -> bool:
                     if val == target:
                         return False
                 elif op == "$in":
-                    if val not in target:
+                    if isinstance(val, list):
+                        if not any(v in target for v in val):
+                            return False
+                    elif val not in target:
+                        return False
+                elif op == "$nin":
+                    if isinstance(val, list):
+                        if any(v in target for v in val):
+                            return False
+                    elif val in target:
+                        return False
+                elif op == "$gte":
+                    if val is None or val < target:
+                        return False
+                elif op == "$gt":
+                    if val is None or val <= target:
+                        return False
+                elif op == "$lte":
+                    if val is None or val > target:
+                        return False
+                elif op == "$lt":
+                    if val is None or val >= target:
+                        return False
+                elif op == "$exists":
+                    exists = val is not None
+                    if bool(target) != exists:
                         return False
                 elif op == "$regex":
                     flags = re.IGNORECASE if "i" in condition.get("$options", "") else 0
@@ -56,7 +81,10 @@ def _matches(doc: Dict[str, Any], query: Dict[str, Any]) -> bool:
                 elif op == "$options":
                     continue
         else:
-            if val != condition:
+            if isinstance(val, list):
+                if condition not in val:
+                    return False
+            elif val != condition:
                 return False
     return True
 

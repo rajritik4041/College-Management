@@ -281,4 +281,26 @@ class EmailService:
         )
 
 
+    async def send_institutional_alert(
+        self,
+        to_email: str,
+        full_name: str,
+        title: str,
+        subtitle: str,
+        message: str,
+        template_name: str = "institutional_notification",
+    ) -> bool:
+        body = (
+            f"<p>Dear {html.escape(full_name)},</p>"
+            f"<p>{html.escape(message)}</p>"
+            "<p>Please open your MCAET Portal dashboard for complete details.</p>"
+        )
+        return await self.send_email(
+            to_email,
+            f"{title} - MCAET Portal",
+            _wrap_html_template(title, subtitle, body),
+            template_name,
+        )
+
+
 email_service = EmailService()

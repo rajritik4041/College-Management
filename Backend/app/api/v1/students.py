@@ -18,6 +18,8 @@ from app.schemas.student import (
     PreviousQualificationCreateSchema,
     StudentProfilePermittedUpdateSchema,
 )
+from app.services.audit_service import log_audit_event
+from app.services.profile_completion_service import compute_profile_completion
 from app.services.student_service import student_service
 
 router = APIRouter(prefix="/students", tags=["Students"])
@@ -157,4 +159,13 @@ async def get_semester_history(
     db: Any = Depends(get_database),
 ) -> Dict[str, Any]:
     data = await student_service.get_semester_history(db, ctx["student"]["_id"])
+    return {"success": True, "data": data}
+
+
+@router.get("/me/completion")
+async def get_my_profile_completion(
+    ctx: Dict[str, Any] = Depends(require_active_student),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await compute_profile_completion(db, ctx["student"])
     return {"success": True, "data": data}

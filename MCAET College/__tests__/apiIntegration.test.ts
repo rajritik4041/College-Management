@@ -1,6 +1,16 @@
 import { AxiosError } from 'axios';
 import { apiClient, normalizeApiError } from '../src/services/apiClient';
-import { adminApi, documentApi, studentApi } from '../src/services/api';
+import {
+  adminApi,
+  analyticsApi,
+  attendanceApi,
+  documentApi,
+  helpdeskApi,
+  idCardApi,
+  noticeApi,
+  studentApi,
+  timetableApi,
+} from '../src/services/api';
 import { useAuthStore } from '../src/store/authStore';
 
 describe('API Integration, Upload Progress, Error Handling & Auth Store', () => {
@@ -104,5 +114,35 @@ describe('API Integration, Upload Progress, Error Handling & Auth Store', () => 
     await useAuthStore.getState().logout();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().user).toBeNull();
+  });
+
+  test('calls ERP modules (notices, timetable, attendance, helpdesk, ID card, analytics)', async () => {
+    const getSpy = jest.spyOn(apiClient, 'get').mockImplementation(async (url: string) => {
+      if (url === '/notices') return { data: { success: true, data: { items: [{ id: 'n1', title: 'Exam Circular' }], total: 1 } } } as any;
+      if (url === '/timetables/my') return { data: { success: true, data: [{ id: 't1', subject_code: 'CS101' }] } } as any;
+      if (url === '/attendance/my') return { data: { success: true, data: { overall: { percentage: 90 }, subject_wise: [], history: [] } } } as any;
+      if (url === '/id-cards/my') return { data: { success: true, data: { card_number: 'MCAET-2026-01', enrollment_number: 'MCAET26CSE10' } } } as any;
+      if (url === '/admin/analytics') return { data: { success: true, data: { student_analytics: { total_students: 42 } } } } as any;
+      return { data: { success: true, data: {} } } as any;
+    });
+    const postSpy = jest.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      data: { success: true, data: { ticket_id: 'MCAET-TKT-ABC123', status: 'Pending' } },
+    } as any);
+
+    const n = await noticeApi.list();
+    expect(n.total).toBe(1);
+    const tt = await timetableApi.getMy();
+    expect(tt[0].subject_code).toBe('CS101');
+    const att = await attendanceApi.getMy();
+    expect(att.overall.percentage).toBe(90);
+    const card = await idCardApi.getMyCard();
+    expect(card.card_number).toBe('MCAET-2026-01');
+    const an = await analyticsApi.getAdminAnalytics();
+    expect(an.student_analytics.total_students).toBe(42);
+    const tkt = await helpdeskApi.createTicket({ category: 'Name correction', subject: 'Test', description: 'Fix spelling' });
+    expect(tkt.ticket_id).toBe('MCAET-TKT-ABC123');
+
+    getSpy.mockRestore();
+    postSpy.mockRestore();
   });
 });

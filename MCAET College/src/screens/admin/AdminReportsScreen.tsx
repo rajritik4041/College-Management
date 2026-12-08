@@ -9,6 +9,7 @@ import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
 import { PALETTE } from '../../theme/theme';
 import type { ExportFieldDefinition, ExportPreviewResponse } from '../../types';
+import { triggerBinaryFileDownload } from '../../utils/downloadHelper';
 
 const DEFAULT_FIELDS = [
   'enrollment_number',
@@ -21,22 +22,6 @@ const DEFAULT_FIELDS = [
   'cgpa',
   'result_status',
 ];
-
-function triggerBinaryDownload(buffer: ArrayBuffer, contentType: string, filename: string) {
-  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof Blob !== 'undefined') {
-    const blob = new Blob([buffer], { type: contentType });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.URL.revokeObjectURL(url);
-    return true;
-  }
-  return false;
-}
 
 export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const theme = useTheme();
@@ -175,7 +160,7 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
         return;
       }
       const res = await adminApi.downloadStudentsExport(payload, format);
-      const downloaded = triggerBinaryDownload(res.buffer, res.contentType, res.filename);
+      const downloaded = triggerBinaryFileDownload(res.buffer, res.contentType, res.filename);
       if (downloaded) {
         setMsg(`Downloaded ${res.filename} (${selectedFields.length} selected columns).`);
       } else {

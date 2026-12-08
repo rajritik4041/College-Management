@@ -5,12 +5,21 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response, StreamingResponse
 
-from app.core.permissions import require_admin
+from app.core.exceptions import ForbiddenException, NotFoundException
+from app.core.permissions import (
+    require_active_student,
+    require_admin,
+    require_approved_professor,
+    require_roles,
+    student_matches_assignments,
+)
 from app.database.mongodb import get_database
+from app.models.enums import UserRole
 from app.schemas.admin import StudentExportRequestSchema
+from app.services.academic_report_service import academic_report_service
 from app.services.audit_service import log_audit_event
 from app.services.export_service import EXPORT_COLUMN_LABELS, export_service
-from app.utils.mongo import serialize_list
+from app.utils.mongo import serialize_list, to_object_id
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
@@ -153,4 +162,52 @@ async def export_students_report(
         iter([buf.getvalue()]),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=mcaet_students_report.csv"},
+    )
+
+
+@router.get("/students/me/academic-summary")
+async def get_my_consolidated_academic_summary(
+    ctx: Dict[str, Any] = Depends(require_active_student),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await academic_report_service.build_consolidated_report(db, ctx["student"]["_id"])
+    return {"success": True, "data": data}
+
+
+@router.get("/students/me/academic-summary/pdf")
+async def download_my_consolidated_academic_pdf(
+    ctx: Dict[str, Any] = Depends(require_active_student),
+    db: Any = Depends(get_database),
+) -> Response:
+    report = await academic_report_service.build_consolidated_report(db, ctx["student"]["_id"])
+    pdf_bytes = academic_report_service.generate_consolidated_pdf_bytes(report)
+    enr = ctx["student"].get("enrollment_number", "student")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=MCAET_Academic_Summary_{enr}.pdf"},
+    )
+
+
+@router.get("/students/{student_id}/academic-summary/pdf")
+async def download_student_academic_summary_pdf(
+    student_id: str,
+    current_user: Dict[str, Any] = Depends(require_roles(UserRole.ADMIN, UserRole.PROFESSOR)),
+    db: Any = Depends(get_database),
+) -> Response:
+    if current_user["role"] == UserRole.PROFESSOR.value:
+        ctx = await require_approved_professor(current_user, db)
+        soid = to_object_id(student_id)
+        student = await db["students"].find_one({"_id": soid}) if soid else None
+        if not student:
+            raise NotFoundException("Student record not found")
+        if not student_matches_assignments(student, ctx["assignments"]):
+            raise ForbiddenException("Student is outside your assigned faculty scope")
+    report = await academic_report_service.build_consolidated_report(db, student_id)
+    pdf_bytes = academic_report_service.generate_consolidated_pdf_bytes(report)
+    enr = report["student"].get("enrollment_number", student_id)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=MCAET_Academic_Summary_{enr}.pdf"},
     )

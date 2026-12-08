@@ -6,10 +6,11 @@ import { EmptyState } from '../../components/EmptyState';
 import { ConfirmDialog, FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { StatusBadge } from '../../components/StatusBadge';
-import { academicApi, documentApi, studentApi } from '../../services/api';
+import { academicApi, documentApi, erpReportsApi, studentApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { PALETTE } from '../../theme/theme';
 import type { SemesterHistoryItem, SemesterResult, StudentRecord } from '../../types';
+import { triggerBinaryFileDownload } from '../../utils/downloadHelper';
 
 export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const theme = useTheme();
@@ -178,6 +179,25 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
                     Edit Semester
                   </Button>
                 </ResponsiveGrid>
+                <Button
+                  mode="outlined"
+                  icon="file-pdf-box"
+                  style={{ marginTop: 10 }}
+                  onPress={async () => {
+                    setErr('');
+                    setActionMsg('');
+                    try {
+                      const pdfRes = await erpReportsApi.downloadMyAcademicSummaryPdf();
+                      const ok = triggerBinaryFileDownload(pdfRes.buffer, pdfRes.contentType, pdfRes.filename);
+                      if (ok) {
+                        setActionMsg('Downloaded Consolidated Academic Summary PDF (portal summary, not an official marksheet).');
+                      }
+                    } catch (e) {
+                      setErr(normalizeApiError(e).message);
+                    }
+                  }}>
+                  Download Consolidated Academic Report (PDF)
+                </Button>
                 {err ? <HelperText type="error">{err}</HelperText> : null}
                 {actionMsg ? <Text style={{ color: PALETTE.success, marginTop: 8, fontWeight: '600' }}>{actionMsg}</Text> : null}
               </FormSectionCard>

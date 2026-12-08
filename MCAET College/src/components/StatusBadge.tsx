@@ -22,6 +22,11 @@ const STATUS_STYLE_MAP: Record<string, { bg: string; fg: string; label: string }
   rejected: { bg: PALETTE.errorSoft, fg: PALETTE.error, label: 'Rejected' },
   suspended: { bg: PALETTE.errorSoft, fg: PALETTE.error, label: 'Suspended' },
   active: { bg: PALETTE.successSoft, fg: PALETTE.success, label: 'Active' },
+  verified: { bg: PALETTE.successSoft, fg: PALETTE.success, label: 'Verified' },
+  under_verification: { bg: PALETTE.warningSoft, fg: PALETTE.warning, label: 'Under Verification' },
+  not_submitted: { bg: '#E2E8F0', fg: PALETTE.textSecondary, label: 'Not Submitted' },
+  under_review: { bg: PALETTE.infoSoft, fg: PALETTE.accent, label: 'Under Review' },
+  resolved: { bg: PALETTE.successSoft, fg: PALETTE.success, label: 'Resolved' },
 };
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {

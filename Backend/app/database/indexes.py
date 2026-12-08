@@ -84,6 +84,36 @@ async def ensure_indexes(db: Any) -> None:
     await db["correction_requests"].create_index([("student_id", ASCENDING), ("status", ASCENDING)], name="idx_correction_student_status")
 
     await db["notifications"].create_index([("user_id", ASCENDING), ("is_read", ASCENDING), ("created_at", DESCENDING)], name="idx_notif_user_read")
+    await db["notifications"].create_index([("user_id", ASCENDING), ("event_key", ASCENDING)], name="idx_notif_user_event")
+    await db["notification_preferences"].create_index([("user_id", ASCENDING)], unique=True, name="uq_notif_pref_user")
+
+    await db["notices"].create_index([("is_published", ASCENDING), ("is_pinned", DESCENDING), ("created_at", DESCENDING)], name="idx_notices_pub_pin")
+    await db["notices"].create_index([("category", ASCENDING), ("expires_at", ASCENDING)], name="idx_notices_cat_exp")
+
+    await db["academic_calendar"].create_index([("academic_session", ASCENDING), ("start_date", ASCENDING)], name="idx_cal_session_start")
+    await db["academic_calendar"].create_index([("event_type", ASCENDING), ("start_date", ASCENDING)], name="idx_cal_type_start")
+
+    await db["timetables"].create_index([("department_code", ASCENDING), ("programme_code", ASCENDING), ("semester_number", ASCENDING), ("section_name", ASCENDING)], name="idx_tt_scope")
+    await db["timetables"].create_index([("faculty_id", ASCENDING), ("day_of_week", ASCENDING)], name="idx_tt_faculty_day")
+    await db["timetables"].create_index([("classroom", ASCENDING), ("day_of_week", ASCENDING)], name="idx_tt_room_day")
+
+    await db["attendance"].create_index(
+        [("student_id", ASCENDING), ("subject_code", ASCENDING), ("attendance_date", ASCENDING), ("session_label", ASCENDING)],
+        unique=True,
+        name="uq_attendance_student_subject_date_session",
+    )
+    await db["attendance"].create_index([("department_code", ASCENDING), ("semester_number", ASCENDING), ("attendance_date", DESCENDING)], name="idx_att_dept_sem_date")
+    await db["attendance"].create_index([("faculty_id", ASCENDING), ("attendance_date", DESCENDING)], name="idx_att_faculty_date")
+
+    await db["support_tickets"].create_index([("ticket_id", ASCENDING)], unique=True, name="uq_support_ticket_id")
+    await db["support_tickets"].create_index([("student_id", ASCENDING), ("status", ASCENDING), ("created_at", DESCENDING)], name="idx_ticket_student_status")
+
+    await db["id_cards"].create_index([("student_id", ASCENDING)], unique=True, name="uq_id_card_student")
+    await db["id_cards"].create_index([("verification_token", ASCENDING)], unique=True, name="uq_id_card_token")
+
+    await db["bulk_import_logs"].create_index([("created_at", DESCENDING)], name="idx_bulk_import_created")
+    await db["bulk_import_logs"].create_index([("imported_by_user_id", ASCENDING)], name="idx_bulk_import_actor")
+
     await db["audit_logs"].create_index([("created_at", DESCENDING)], name="idx_audit_created")
     await db["audit_logs"].create_index([("actor_user_id", ASCENDING), ("action", ASCENDING)], name="idx_audit_actor_action")
     await db["system_settings"].create_index([("key", ASCENDING)], unique=True, name="uq_system_settings_key")

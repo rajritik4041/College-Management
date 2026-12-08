@@ -10,11 +10,18 @@ import { adminApi } from '../../services/api';
 import { PALETTE } from '../../theme/theme';
 import type { StudentRecord } from '../../types';
 
-export const AdminStudentManagementScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+export const AdminStudentManagementScreen: React.FC<{ navigation: any; route?: any }> = ({ navigation, route }) => {
   const theme = useTheme();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [approvalFilter, setApprovalFilter] = useState('');
+  const [approvalFilter, setApprovalFilter] = useState(route?.params?.initialFilter || '');
+
+  useEffect(() => {
+    if (route?.params?.initialFilter) {
+      setApprovalFilter(route.params.initialFilter);
+      setStatusFilter('');
+    }
+  }, [route?.params?.initialFilter]);
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

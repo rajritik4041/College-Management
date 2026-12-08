@@ -52,6 +52,12 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
   const menuItems = [
     { icon: 'account-group-outline', title: 'Students & Registrations', route: 'AdminStudents' },
     { icon: 'account-tie-outline', title: 'Faculty, Scopes & Admins', route: 'AdminProfessors' },
+    { icon: 'chart-box-outline', title: 'Institutional Analytics', route: 'AdminAnalytics' },
+    { icon: 'database-import-outline', title: 'Bulk Student Import', route: 'AdminBulkImport' },
+    { icon: 'calendar-check-outline', title: 'Attendance Reports', route: 'AdminAttendanceReports' },
+    { icon: 'bullhorn-outline', title: 'Notice Management', route: 'AdminNotices' },
+    { icon: 'calendar-clock', title: 'Calendar & Timetable', route: 'AdminCalendarTimetable' },
+    { icon: 'lifebuoy', title: 'Student Helpdesk', route: 'AdminHelpdesk' },
     { icon: 'folder-multiple-outline', title: 'Student Document Vault', route: 'AdminDocuments' },
     { icon: 'file-export-outline', title: 'Custom Student Report & Export', route: 'AdminReports' },
     { icon: 'domain', title: 'Depts, Programmes & Sessions', route: 'AdminAcademicConfig' },

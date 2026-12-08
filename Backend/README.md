@@ -108,12 +108,24 @@ Defined in `app/database/indexes.py` and created automatically at startup:
 - `PUT /admin/departments`, `PUT /admin/programmes`, `PUT /admin/sessions`, `PUT /admin/sections`
 - `GET /admin/correction-requests`, `POST /admin/correction-requests/{id}/resolve`
 - `GET /admin/audit-logs`, `GET /admin/settings`, `PUT /admin/settings/{key}`
-- `GET /reports/students/fields` — List selectable custom export fields
-- `POST /reports/students/export` — Multi-filter + dynamic Study Year query with `preview`/`csv`/`xlsx`/`pdf` export
+- `GET /admin/analytics` — Live student, academic, document & attendance analytics
+- `GET /admin/bulk-import/template`, `POST /admin/bulk-import/preview`, `POST /admin/bulk-import/errors-csv`, `POST /admin/bulk-import/commit`, `GET /admin/bulk-import/history`
+- `GET /reports/students/fields`, `POST /reports/students/export` (`preview`/`csv`/`xlsx`/`pdf`)
+- `GET /reports/students/me/academic-summary`, `GET /reports/students/me/academic-summary/pdf`, `GET /reports/students/{student_id}/academic-summary/pdf`
 - `GET /reports/students?format=csv|json` — Legacy report export
 
-### Notifications (`/api/v1/notifications`)
-- `GET ""`, `PATCH /{id}/read`, `POST /read-all`
+### Notices, Calendar, Timetable, Attendance, Helpdesk & ID Card (`/api/v1`)
+- `GET/POST/PUT/DELETE /notices`, `POST /notices/{id}/publish`, `GET /notices/{id}/attachment-url` — Targeted, scheduled, pinned & expiring notices with faculty scoping
+- `GET /notifications`, `GET/PUT /notifications/preferences`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all` — Deduplicated dual-channel notifications
+- `GET/POST/PUT/DELETE /calendar` — Session dates, exam schedules, practicals, holidays & assignment deadlines
+- `GET /timetables/my`, `GET/POST/PUT/DELETE /timetables`, `GET /timetables/faculty-options` — Conflict-free faculty, classroom & section scheduling
+- `GET /attendance/roster`, `POST /attendance/mark`, `PATCH /attendance/{id}`, `GET /attendance/my`, `GET /attendance/reports` — Duplicate-protected subject attendance with audit trail
+- `POST /helpdesk/tickets`, `GET /helpdesk/tickets/my`, `GET /helpdesk/tickets`, `POST /helpdesk/tickets/{id}/review` — Verified records alter ONLY after authorized approval
+- `GET /id-cards/my`, `GET /id-cards/my/pdf`, `GET /id-cards/verify/{token}`, `GET /id-cards/verify-page/{token}` — QR Digital Student ID Card (public verification hides PII/results)
+- `GET /students/me/completion` — 8-item verification & profile completion percentage
+
+### ERP Collections Added (`app/database/indexes.py`)
+`notices`, `notification_preferences`, `academic_calendar`, `timetables`, `attendance`, `support_tickets`, `id_cards`, `bulk_import_logs` (alongside `notifications` & `audit_logs`).
 
 ---
 

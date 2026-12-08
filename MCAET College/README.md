@@ -62,3 +62,12 @@ npm test -- --watchAll=false
    ./gradlew bundleRelease
    # Output: android/app/build/outputs/bundle/release/app-release.aab
    ```
+
+---
+
+## 5. ERP Role Modules & Responsive Navigation
+
+Authenticated users automatically receive a responsive role-scoped navigation rail (`ErpSidebar` on desktop widths `>= 960px` and modal ERP menu + bottom tabs on mobile):
+- **Admin:** Dashboard, Students, Faculty, Approvals, Academic Records, Documents, Attendance Reports, Notices, Timetable & Calendar, Helpdesk, Institutional Analytics, Bulk Student Import, Data Export, Audit Logs, Settings.
+- **Faculty:** Dashboard, My Students, Subject Attendance Marking, Scoped Notices, Timetable & Calendar, Academic Records, Document Verification, Student Requests.
+- **Student:** Dashboard (with 8-item Profile Completion & Verification tracker), My Profile, Academic Records, Semester Results (with Mandatory Marksheet & Consolidated Academic Summary PDF), Documents, Attendance, Timetable & Calendar, Notices, Notifications & Preferences, QR Digital ID Card, Helpdesk, Settings.

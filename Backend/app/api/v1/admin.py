@@ -1,6 +1,7 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from fastapi.responses import Response
 
 from app.core.permissions import require_admin
 from app.database.mongodb import get_database
@@ -17,7 +18,10 @@ from app.schemas.admin import (
     SectionUpsertSchema,
     SystemSettingUpdateSchema,
 )
+from app.schemas.support_erp import BulkImportCommitSchema
 from app.services.admin_service import admin_service
+from app.services.analytics_service import analytics_service
+from app.services.bulk_import_service import bulk_import_service
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
 
@@ -290,4 +294,86 @@ async def admin_verify_document(
     db: Any = Depends(get_database),
 ) -> Dict[str, Any]:
     data = await admin_service.verify_document(db, admin_user, document_id, payload.decision, payload.remarks)
+    return {"success": True, "data": data}
+
+
+@router.get("/analytics")
+async def admin_get_analytics(
+    department_code: Optional[str] = Query(default=None),
+    programme_code: Optional[str] = Query(default=None),
+    semester_number: Optional[int] = Query(default=None),
+    date_from: Optional[str] = Query(default=None),
+    date_to: Optional[str] = Query(default=None),
+    _: Dict[str, Any] = Depends(require_admin),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await analytics_service.get_admin_analytics(
+        db,
+        department_code=department_code,
+        programme_code=programme_code,
+        semester_number=semester_number,
+        date_from=date_from,
+        date_to=date_to,
+    )
+    return {"success": True, "data": data}
+
+
+@router.get("/bulk-import/template")
+async def admin_download_import_template(
+    format: str = Query(default="xlsx", pattern=r"^(xlsx|csv)$"),
+    _: Dict[str, Any] = Depends(require_admin),
+) -> Response:
+    if format == "csv":
+        return Response(
+            content=bulk_import_service.generate_template_csv(),
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=mcaet_student_import_template.csv"},
+        )
+    return Response(
+        content=bulk_import_service.generate_template_xlsx(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=mcaet_student_import_template.xlsx"},
+    )
+
+
+@router.post("/bulk-import/preview")
+async def admin_preview_bulk_import(
+    file: UploadFile = File(...),
+    _: Dict[str, Any] = Depends(require_admin),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    raw = await file.read()
+    data = await bulk_import_service.preview_file(db, file.filename or "import.csv", raw)
+    return {"success": True, "data": data}
+
+
+@router.post("/bulk-import/errors-csv")
+async def admin_download_import_errors_csv(
+    invalid_rows: List[Dict[str, Any]],
+    _: Dict[str, Any] = Depends(require_admin),
+) -> Response:
+    csv_bytes = bulk_import_service.generate_error_csv(invalid_rows)
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=mcaet_import_errors.csv"},
+    )
+
+
+@router.post("/bulk-import/commit")
+async def admin_commit_bulk_import(
+    payload: BulkImportCommitSchema,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await bulk_import_service.commit_import(db, admin_user, payload)
+    return {"success": True, "data": data}
+
+
+@router.get("/bulk-import/history")
+async def admin_bulk_import_history(
+    _: Dict[str, Any] = Depends(require_admin),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await bulk_import_service.list_import_history(db)
     return {"success": True, "data": data}

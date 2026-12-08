@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Divider, Text, useTheme } from 'react-native-paper';
+import { Button, Card, Chip, Divider, ProgressBar, Text, useTheme } from 'react-native-paper';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
-import { ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { StatusBadge } from '../../components/StatusBadge';
 import { studentApi } from '../../services/api';
@@ -169,7 +169,7 @@ export const StudentDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
               </Card.Content>
             </Card>
 
-            <ResponsiveGrid>
+            <ResponsiveGrid columns={3} style={{ marginBottom: 14 }}>
               <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate('Semesters')}>
                 <Card.Content style={styles.gridContent}>
                   <Icon name="school-outline" size={28} color={PALETTE.primary} />
@@ -196,6 +196,66 @@ export const StudentDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
                 </Card.Content>
               </Card>
 
+              <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate('StudentAttendance')}>
+                <Card.Content style={styles.gridContent}>
+                  <Icon name="calendar-check-outline" size={28} color={PALETTE.success} />
+                  <Text variant="titleSmall" style={styles.gridTitle}>
+                    Attendance
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    Subject-wise log &amp; %
+                  </Text>
+                </Card.Content>
+              </Card>
+
+              <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate('CalendarTimetable')}>
+                <Card.Content style={styles.gridContent}>
+                  <Icon name="calendar-clock" size={28} color={PALETTE.accent} />
+                  <Text variant="titleSmall" style={styles.gridTitle}>
+                    Timetable &amp; Calendar
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    Schedule &amp; exam dates
+                  </Text>
+                </Card.Content>
+              </Card>
+
+              <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate('StudentNotices')}>
+                <Card.Content style={styles.gridContent}>
+                  <Icon name="bullhorn-outline" size={28} color={PALETTE.warning} />
+                  <Text variant="titleSmall" style={styles.gridTitle}>
+                    Notices
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    Latest &amp; Exam alerts
+                  </Text>
+                </Card.Content>
+              </Card>
+
+              <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate('DigitalIdCard')}>
+                <Card.Content style={styles.gridContent}>
+                  <Icon name="card-account-details-outline" size={28} color={PALETTE.primary} />
+                  <Text variant="titleSmall" style={styles.gridTitle}>
+                    Digital ID Card
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    QR Card &amp; PDF export
+                  </Text>
+                </Card.Content>
+              </Card>
+
+              <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate('StudentHelpdesk')}>
+                <Card.Content style={styles.gridContent}>
+                  <Icon name="lifebuoy" size={28} color={PALETTE.secondary} />
+                  <Text variant="titleSmall" style={styles.gridTitle}>
+                    Student Helpdesk
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    Support &amp; corrections
+                  </Text>
+                </Card.Content>
+              </Card>
+
               <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate('VerificationStatus')}>
                 <Card.Content style={styles.gridContent}>
                   <Icon name="check-decagram-outline" size={28} color={PALETTE.success} />
@@ -207,19 +267,41 @@ export const StudentDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
                   </Text>
                 </Card.Content>
               </Card>
-
-              <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate('CorrectionRequests')}>
-                <Card.Content style={styles.gridContent}>
-                  <Icon name="comment-edit-outline" size={28} color={PALETTE.warning} />
-                  <Text variant="titleSmall" style={styles.gridTitle}>
-                    Corrections
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {bundle?.correction_requests?.length || 0} requests
-                  </Text>
-                </Card.Content>
-              </Card>
             </ResponsiveGrid>
+
+            {bundle?.profile_completion ? (
+              <FormSectionCard
+                title={`Profile Completion & Verification (${bundle.profile_completion.completion_percentage}%)`}
+                subtitle={`Verified: ${bundle.profile_completion.verification_percentage}% • Track required sections & documents.`}>
+                <ProgressBar
+                  progress={bundle.profile_completion.completion_percentage / 100}
+                  color={bundle.profile_completion.completion_percentage === 100 ? PALETTE.success : PALETTE.primary}
+                  style={{ height: 8, borderRadius: 4, marginBottom: 12 }}
+                />
+                <ResponsiveGrid columns={2}>
+                  {bundle.profile_completion.items.map(it => (
+                    <View key={it.key} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}>
+                      <Text variant="bodySmall" style={{ flex: 1, fontWeight: '600' }}>
+                        {it.label}
+                      </Text>
+                      <StatusBadge status={it.status.toLowerCase().replace(/\s+/g, '_')} />
+                    </View>
+                  ))}
+                </ResponsiveGrid>
+                {bundle.profile_completion.action_required.length > 0 && (
+                  <View style={{ marginTop: 10, padding: 10, borderRadius: 8, backgroundColor: PALETTE.warningSoft }}>
+                    <Text variant="labelMedium" style={{ fontWeight: '700', color: '#92400E', marginBottom: 4 }}>
+                      Action Required:
+                    </Text>
+                    {bundle.profile_completion.action_required.map((msg, i) => (
+                      <Text key={i} variant="bodySmall" style={{ color: '#78350F' }}>
+                        • {msg}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+              </FormSectionCard>
+            ) : null}
             </>
           ) : null}
         </ResponsiveContainer>

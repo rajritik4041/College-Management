@@ -68,6 +68,8 @@ class DocumentType(str, Enum):
     ADMISSION_DOCUMENT = "admission_document"
     PHD_CERTIFICATE = "phd_certificate"
     PROFESSOR_PROFILE_PHOTO = "professor_profile_photo"
+    NOTICE_ATTACHMENT = "notice_attachment"
+    SUPPORT_ATTACHMENT = "support_attachment"
     OTHER = "other"
 
 
@@ -80,3 +82,42 @@ class NotificationCategory(str, Enum):
     ASSIGNMENT = "assignment"
     SECURITY = "security"
     SYSTEM = "system"
+    NOTICE = "notice"
+    ACADEMIC_CALENDAR = "academic_calendar"
+    ATTENDANCE = "attendance"
+    HELPDESK = "helpdesk"
+    ID_CARD = "id_card"
+
+
+class NoticeCategory(str, Enum):
+    GENERAL = "general"
+    IMPORTANT = "important"
+    EXAMINATION = "examination"
+    ACADEMIC = "academic"
+
+
+class NoticeAudience(str, Enum):
+    ALL_STUDENTS = "all_students"
+    DEPARTMENT = "department"
+    PROGRAMME = "programme"
+    SEMESTER = "semester"
+    SECTION = "section"
+    FACULTY = "faculty"
+
+
+class CalendarEventType(str, Enum):
+    SEMESTER_START = "semester_start"
+    SEMESTER_END = "semester_end"
+    EXAMINATION = "examination"
+    PRACTICAL_EXAM = "practical_exam"
+    HOLIDAY = "holiday"
+    COLLEGE_EVENT = "college_event"
+    ASSIGNMENT_DEADLINE = "assignment_deadline"
+
+
+class SupportTicketStatus(str, Enum):
+    PENDING = "Pending"
+    UNDER_REVIEW = "Under Review"
+    APPROVED = "Approved"
+    REJECTED = "Rejected"
+    RESOLVED = "Resolved"

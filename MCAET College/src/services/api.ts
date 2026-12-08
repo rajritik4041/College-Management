@@ -1,14 +1,23 @@
 import { apiClient } from './apiClient';
 import type {
   AcademicDocument,
+  AttendanceRosterStudent,
   AuthUser,
+  CalendarEventItem,
+  DigitalIdCardData,
   ExportFieldDefinition,
   ExportPreviewResponse,
+  NoticeItem,
   NotificationItem,
+  NotificationPreferences,
+  ProfileCompletionData,
   PublicCatalog,
   SemesterHistoryItem,
   SemesterResult,
+  StudentAttendanceSummary,
   StudentFullBundle,
+  SupportTicketItem,
+  TimetableSlotItem,
 } from '../types';
 
 export const authApi = {
@@ -137,6 +146,10 @@ export const studentApi = {
   },
   async getSemesterHistory(): Promise<SemesterHistoryItem[]> {
     const res = await apiClient.get('/students/me/semester-history');
+    return res.data.data;
+  },
+  async getMyCompletion(): Promise<ProfileCompletionData> {
+    const res = await apiClient.get('/students/me/completion');
     return res.data.data;
   },
 };
@@ -371,8 +384,26 @@ export const adminApi = {
 };
 
 export const notificationApi = {
-  async list(unreadOnly = false): Promise<{ items: NotificationItem[]; unread_count: number }> {
-    const res = await apiClient.get('/notifications', { params: { unread_only: unreadOnly } });
+  async list(
+    unreadOnly = false,
+    category?: string,
+    page = 1,
+  ): Promise<{ items: NotificationItem[]; total: number; unread_count: number }> {
+    const res = await apiClient.get('/notifications', {
+      params: {
+        unread_only: unreadOnly,
+        ...(category ? { category } : {}),
+        page,
+      },
+    });
+    return res.data.data;
+  },
+  async getPreferences(): Promise<NotificationPreferences> {
+    const res = await apiClient.get('/notifications/preferences');
+    return res.data.data;
+  },
+  async updatePreferences(payload: Partial<NotificationPreferences>): Promise<NotificationPreferences> {
+    const res = await apiClient.put('/notifications/preferences', payload);
     return res.data.data;
   },
   async markRead(id: string) {
@@ -381,6 +412,220 @@ export const notificationApi = {
   },
   async markAllRead() {
     const res = await apiClient.post('/notifications/read-all');
+    return res.data.data;
+  },
+};
+
+export const noticeApi = {
+  async list(params?: Record<string, any>): Promise<{ items: NoticeItem[]; total: number }> {
+    const res = await apiClient.get('/notices', { params });
+    return res.data.data;
+  },
+  async create(payload: Record<string, any>): Promise<NoticeItem> {
+    const res = await apiClient.post('/notices', payload);
+    return res.data.data;
+  },
+  async update(id: string, payload: Record<string, any>): Promise<NoticeItem> {
+    const res = await apiClient.put(`/notices/${id}`, payload);
+    return res.data.data;
+  },
+  async publish(id: string): Promise<NoticeItem> {
+    const res = await apiClient.post(`/notices/${id}/publish`);
+    return res.data.data;
+  },
+  async remove(id: string) {
+    const res = await apiClient.delete(`/notices/${id}`);
+    return res.data.data;
+  },
+  async getAttachmentUrl(id: string): Promise<{ access_url: string; filename?: string }> {
+    const res = await apiClient.get(`/notices/${id}/attachment-url`);
+    return res.data.data;
+  },
+};
+
+export const calendarApi = {
+  async list(params?: Record<string, any>): Promise<CalendarEventItem[]> {
+    const res = await apiClient.get('/calendar', { params });
+    return res.data.data;
+  },
+  async create(payload: Record<string, any>): Promise<CalendarEventItem> {
+    const res = await apiClient.post('/calendar', payload);
+    return res.data.data;
+  },
+  async update(id: string, payload: Record<string, any>): Promise<CalendarEventItem> {
+    const res = await apiClient.put(`/calendar/${id}`, payload);
+    return res.data.data;
+  },
+  async remove(id: string) {
+    const res = await apiClient.delete(`/calendar/${id}`);
+    return res.data.data;
+  },
+};
+
+export const timetableApi = {
+  async getMy(academicSession?: string): Promise<TimetableSlotItem[]> {
+    const res = await apiClient.get('/timetables/my', {
+      params: academicSession ? { academic_session: academicSession } : {},
+    });
+    return res.data.data;
+  },
+  async listAdmin(params?: Record<string, any>): Promise<TimetableSlotItem[]> {
+    const res = await apiClient.get('/timetables', { params });
+    return res.data.data;
+  },
+  async getFacultyOptions(departmentCode?: string) {
+    const res = await apiClient.get('/timetables/faculty-options', {
+      params: departmentCode ? { department_code: departmentCode } : {},
+    });
+    return res.data.data;
+  },
+  async create(payload: Record<string, any>): Promise<TimetableSlotItem> {
+    const res = await apiClient.post('/timetables', payload);
+    return res.data.data;
+  },
+  async remove(id: string) {
+    const res = await apiClient.delete(`/timetables/${id}`);
+    return res.data.data;
+  },
+};
+
+export const attendanceApi = {
+  async getRoster(params: {
+    department_code: string;
+    programme_code: string;
+    semester_number: number;
+    section_name: string;
+    subject_code: string;
+    attendance_date: string;
+    session_label?: string;
+  }): Promise<AttendanceRosterStudent[]> {
+    const res = await apiClient.get('/attendance/roster', { params });
+    return res.data.data;
+  },
+  async mark(payload: Record<string, any>) {
+    const res = await apiClient.post('/attendance/mark', payload);
+    return res.data.data;
+  },
+  async update(recordId: string, payload: { status: 'present' | 'absent'; reason: string }) {
+    const res = await apiClient.patch(`/attendance/${recordId}`, payload);
+    return res.data.data;
+  },
+  async getMy(params?: Record<string, any>): Promise<StudentAttendanceSummary> {
+    const res = await apiClient.get('/attendance/my', { params });
+    return res.data.data;
+  },
+  async getAdminReports(params?: Record<string, any>) {
+    const res = await apiClient.get('/attendance/reports', { params });
+    return res.data.data;
+  },
+};
+
+export const helpdeskApi = {
+  async createTicket(payload: Record<string, any>): Promise<SupportTicketItem> {
+    const res = await apiClient.post('/helpdesk/tickets', payload);
+    return res.data.data;
+  },
+  async listMyTickets(): Promise<SupportTicketItem[]> {
+    const res = await apiClient.get('/helpdesk/tickets/my');
+    return res.data.data;
+  },
+  async listStaffTickets(params?: Record<string, any>): Promise<{ items: SupportTicketItem[]; total: number }> {
+    const res = await apiClient.get('/helpdesk/tickets', { params });
+    return res.data.data;
+  },
+  async reviewTicket(ticketId: string, payload: Record<string, any>): Promise<SupportTicketItem> {
+    const res = await apiClient.post(`/helpdesk/tickets/${ticketId}/review`, payload);
+    return res.data.data;
+  },
+};
+
+export const idCardApi = {
+  async getMyCard(): Promise<DigitalIdCardData> {
+    const res = await apiClient.get('/id-cards/my');
+    return res.data.data;
+  },
+  async downloadMyCardPdf(): Promise<{ buffer: ArrayBuffer; contentType: string; filename: string }> {
+    const res = await apiClient.get('/id-cards/my/pdf', { responseType: 'arraybuffer', timeout: 60000 });
+    return {
+      buffer: res.data,
+      contentType: String(res.headers?.['content-type'] || 'application/pdf'),
+      filename: 'MCAET_Student_ID_Card.pdf',
+    };
+  },
+};
+
+export const erpReportsApi = {
+  async getMyAcademicSummary() {
+    const res = await apiClient.get('/reports/students/me/academic-summary');
+    return res.data.data;
+  },
+  async downloadMyAcademicSummaryPdf(): Promise<{ buffer: ArrayBuffer; contentType: string; filename: string }> {
+    const res = await apiClient.get('/reports/students/me/academic-summary/pdf', {
+      responseType: 'arraybuffer',
+      timeout: 60000,
+    });
+    return {
+      buffer: res.data,
+      contentType: String(res.headers?.['content-type'] || 'application/pdf'),
+      filename: 'MCAET_Consolidated_Academic_Summary.pdf',
+    };
+  },
+  async downloadStudentAcademicSummaryPdf(studentId: string): Promise<{ buffer: ArrayBuffer; contentType: string; filename: string }> {
+    const res = await apiClient.get(`/reports/students/${studentId}/academic-summary/pdf`, {
+      responseType: 'arraybuffer',
+      timeout: 60000,
+    });
+    return {
+      buffer: res.data,
+      contentType: String(res.headers?.['content-type'] || 'application/pdf'),
+      filename: `MCAET_Academic_Summary_${studentId}.pdf`,
+    };
+  },
+};
+
+export const analyticsApi = {
+  async getAdminAnalytics(params?: Record<string, any>) {
+    const res = await apiClient.get('/admin/analytics', { params });
+    return res.data.data;
+  },
+};
+
+export const bulkImportApi = {
+  async downloadTemplate(format: 'xlsx' | 'csv' = 'xlsx'): Promise<{ buffer: ArrayBuffer; contentType: string; filename: string }> {
+    const res = await apiClient.get('/admin/bulk-import/template', {
+      params: { format },
+      responseType: 'arraybuffer',
+    });
+    return {
+      buffer: res.data,
+      contentType: String(res.headers?.['content-type'] || 'application/octet-stream'),
+      filename: `mcaet_student_import_template.${format}`,
+    };
+  },
+  async previewFile(file: { uri: string; name: string; type: string; webFile?: any }) {
+    const form = new FormData();
+    if (file.webFile) {
+      form.append('file', file.webFile, file.name);
+    } else {
+      form.append('file', { uri: file.uri, name: file.name, type: file.type } as any);
+    }
+    const res = await apiClient.post('/admin/bulk-import/preview', form, { timeout: 60000 });
+    return res.data.data;
+  },
+  async downloadErrorsCsv(invalidRows: Array<Record<string, any>>) {
+    const res = await apiClient.post('/admin/bulk-import/errors-csv', invalidRows, { responseType: 'arraybuffer' });
+    return {
+      buffer: res.data,
+      contentType: 'text/csv',
+      filename: 'mcaet_import_errors.csv',
+    };
+  },
+  async commitImport(payload: { csv_or_xlsx_filename: string; auto_approve: boolean; rows: Array<Record<string, any>> }) {
+    const res = await apiClient.post('/admin/bulk-import/commit', payload, { timeout: 60000 });
+    return res.data.data;
+  },
+  async getHistory() {
+    const res = await apiClient.get('/admin/bulk-import/history');
     return res.data.data;
   },
 };

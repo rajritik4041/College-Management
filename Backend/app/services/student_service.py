@@ -20,6 +20,7 @@ from app.schemas.student import (
 from app.services.audit_service import log_audit_event, record_approval_history
 from app.services.email_service import email_service
 from app.services.notification_service import create_notification, notify_admins
+from app.services.profile_completion_service import compute_profile_completion
 from app.utils.mongo import serialize_doc, serialize_list, to_object_id
 
 
@@ -42,6 +43,8 @@ class StudentService:
         verifications = await db["verification_records"].find({"student_id": student["_id"]}).sort("created_at", -1).to_list(length=50)
         sem_history = await db["semester_history"].find({"student_id": student["_id"]}).sort("created_at", -1).to_list(length=50)
 
+        profile_completion = await compute_profile_completion(db, student)
+
         return {
             "student": serialize_doc(student),
             "previous_qualifications": serialize_list(qualifications),
@@ -51,6 +54,7 @@ class StudentService:
             "approval_history": serialize_list(history),
             "correction_requests": serialize_list(corrections),
             "verification_records": serialize_list(verifications),
+            "profile_completion": profile_completion,
         }
 
     def _assert_wizard_editable(self, student: Dict[str, Any]) -> None:
