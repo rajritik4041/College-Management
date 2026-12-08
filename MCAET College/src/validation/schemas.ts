@@ -1,5 +1,50 @@
 import { z } from 'zod';
 
+const numericIntField = (label: string, min: number, max: number) =>
+  z.preprocess(
+    val => {
+      if (typeof val === 'number') {
+        return val;
+      }
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          return undefined;
+        }
+        const parsed = Number(trimmed);
+        return Number.isNaN(parsed) ? val : parsed;
+      }
+      return val;
+    },
+    z
+      .number({ message: `Enter a valid number for ${label}` })
+      .int(`${label} must be a whole number`)
+      .min(min, `${label} must be between ${min} and ${max}`)
+      .max(max, `${label} must be between ${min} and ${max}`),
+  );
+
+const numericFloatField = (label: string, min: number, max: number, gtZero = false) =>
+  z.preprocess(
+    val => {
+      if (typeof val === 'number') {
+        return val;
+      }
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          return undefined;
+        }
+        const parsed = Number(trimmed);
+        return Number.isNaN(parsed) ? val : parsed;
+      }
+      return val;
+    },
+    (gtZero
+      ? z.number({ message: `Enter a valid number for ${label}` }).positive(`${label} must be > 0`)
+      : z.number({ message: `Enter a valid number for ${label}` }).min(min, `${label} must be between ${min} and ${max}`)
+    ).max(max, `${label} must be <= ${max}`),
+  );
+
 const strongPassword = z
   .string()
   .min(8, 'Password must be at least 8 characters')
@@ -21,8 +66,8 @@ export const studentRegisterSchema = z
     enrollment_number: z.string().trim().min(3, 'Enrollment number is required'),
     department_code: z.string().min(2, 'Select department'),
     programme_code: z.string().min(2, 'Select programme'),
-    admission_year: z.coerce.number().int().min(2000).max(2035),
-    current_semester: z.coerce.number().int().min(0).max(8),
+    admission_year: numericIntField('Admission Year', 2000, 2035),
+    current_semester: numericIntField('Current Semester', 0, 8),
     section_name: z.string().trim().min(1, 'Section is required'),
   })
   .refine(d => d.password === d.confirm_password, {
@@ -68,11 +113,11 @@ export const schoolResultSchema = z
     board_name: z.string().trim().min(2, 'Board name required'),
     school_name: z.string().trim().min(2, 'School name required'),
     stream: z.string().optional(),
-    passing_year: z.coerce.number().int().min(1990).max(2035),
+    passing_year: numericIntField('Passing Year', 1990, 2035),
     roll_number: z.string().trim().min(2, 'Roll number required'),
-    total_marks: z.coerce.number().positive('Must be > 0'),
-    obtained_marks: z.coerce.number().min(0),
-    percentage: z.coerce.number().min(0).max(100),
+    total_marks: numericFloatField('Total Marks', 1, 5000, true),
+    obtained_marks: numericFloatField('Obtained Marks', 0, 5000),
+    percentage: numericFloatField('Percentage', 0, 100),
     result_status: z.string().trim().min(2, 'Status required'),
   })
   .refine(d => d.obtained_marks <= d.total_marks, {
@@ -81,11 +126,11 @@ export const schoolResultSchema = z
   });
 
 export const semesterResultSchema = z.object({
-  semester_number: z.coerce.number().int().min(1).max(8),
+  semester_number: numericIntField('Semester Number', 1, 8),
   academic_session: z.string().trim().min(4, 'Academic session required'),
   examination_type: z.enum(['Regular', 'Backlog', 'Special', 'Improvement']),
   result_declaration_date: z.string().trim().min(8, 'YYYY-MM-DD required'),
-  sgpa: z.coerce.number().min(0).max(10),
-  cgpa: z.coerce.number().min(0).max(10),
+  sgpa: numericFloatField('SGPA', 0, 10),
+  cgpa: numericFloatField('CGPA', 0, 10),
   result_status: z.enum(['Pass', 'Fail', 'Promoted', 'Result Awaited']),
 });

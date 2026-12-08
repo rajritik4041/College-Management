@@ -22,8 +22,8 @@ describe('Zod Form Validation Schemas', () => {
       enrollment_number: 'MCAET26AE001',
       department_code: 'AE',
       programme_code: 'BTECH_AE',
-      admission_year: 2026,
-      current_semester: 1,
+      admission_year: '2024',
+      current_semester: '3',
       section_name: 'A',
     });
     expect(valid.success).toBe(true);

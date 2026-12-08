@@ -112,10 +112,10 @@ export const StudentRegisterScreen: React.FC<{ navigation: any }> = ({ navigatio
 
             <View style={styles.row}>
               <View style={styles.half}>
-                <FormInput control={control} name="admission_year" label="Admission Year" keyboardType="numeric" />
+                <FormInput control={control} name="admission_year" label="Admission Year" placeholder="e.g. 2024" keyboardType="numeric" />
               </View>
               <View style={styles.half}>
-                <FormInput control={control} name="current_semester" label="Current Semester (0 for PhD)" keyboardType="numeric" />
+                <FormInput control={control} name="current_semester" label="Current Semester (0 for PhD)" placeholder="e.g. 1 to 8" keyboardType="numeric" />
               </View>
             </View>
 
