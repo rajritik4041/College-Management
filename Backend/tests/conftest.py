@@ -7,12 +7,16 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 # Ensure deterministic test environment before importing app config
-os.environ.setdefault("APP_ENV", "test")
-os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-mcaet-academic-portal-at-least-64-chars-long-12345")
-os.environ.setdefault("ADMIN_INITIAL_EMAIL", "admin@mcaet.test.edu.in")
-os.environ.setdefault("ADMIN_INITIAL_PASSWORD", "AdminStrong!123")
-os.environ.setdefault("RATE_LIMIT_LOGIN", "1000/minute")
-os.environ.setdefault("RATE_LIMIT_OTP", "1000/minute")
+os.environ["APP_ENV"] = "test"
+os.environ["JWT_SECRET_KEY"] = "test-secret-key-for-mcaet-academic-portal-at-least-64-chars-long-12345"
+os.environ["ADMIN_INITIAL_EMAIL"] = "admin@mcaet.test.edu.in"
+os.environ["ADMIN_INITIAL_PASSWORD"] = "AdminStrong!123"
+os.environ["RATE_LIMIT_LOGIN"] = "1000/minute"
+os.environ["RATE_LIMIT_OTP"] = "1000/minute"
+os.environ["RESEND_API_KEY"] = ""
+os.environ["CLOUDINARY_CLOUD_NAME"] = ""
+os.environ["CLOUDINARY_API_KEY"] = ""
+os.environ["CLOUDINARY_API_SECRET"] = ""
 
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
