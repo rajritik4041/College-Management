@@ -18,6 +18,10 @@ _mongo = MongoManager()
 
 async def connect_to_mongo() -> None:
     settings = get_settings()
+    if settings.MONGODB_URL.startswith("mongodb://localhost"):
+        logger.warning(
+            "Using default localhost MongoDB URL. Create Backend/.env with your MongoDB Atlas MONGODB_URL if running without local mongod."
+        )
     logger.info("Connecting to MongoDB database '%s'", settings.MONGODB_DATABASE)
     _mongo.client = AsyncMongoClient(
         settings.MONGODB_URL,
