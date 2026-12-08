@@ -69,6 +69,9 @@ apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) =>
   if (tokens?.accessToken) {
     config.headers.Authorization = `Bearer ${tokens.accessToken}`;
   }
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
+  }
   return config;
 });
 

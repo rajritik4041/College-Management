@@ -21,7 +21,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const theme = useTheme();
   return (
     <Appbar.Header style={[styles.header, { backgroundColor: PALETTE.primary }]}>
-      {onBack && <Appbar.BackAction color="#FFFFFF" onPress={onBack} />}
+      {onBack && <Appbar.Action icon="arrow-left" color="#FFFFFF" onPress={onBack} />}
       <View style={styles.titleWrap}>
         <Text variant="titleMedium" style={styles.title} numberOfLines={1}>
           {title}

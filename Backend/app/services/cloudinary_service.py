@@ -102,17 +102,25 @@ class CloudinaryService:
             }
 
         self._configure()
-        result = await asyncio.to_thread(
-            cloudinary.uploader.upload,
-            data,
-            folder=folder,
-            public_id=unique_id,
-            resource_type=resource_type,
-            type="authenticated",
-            overwrite=False,
-            use_filename=False,
-            unique_filename=True,
-        )
+        try:
+            result = await asyncio.to_thread(
+                cloudinary.uploader.upload,
+                data,
+                folder=folder,
+                public_id=unique_id,
+                resource_type=resource_type,
+                type="authenticated",
+                overwrite=False,
+                use_filename=False,
+                unique_filename=True,
+            )
+        except Exception as exc:
+            logger.error("Cloudinary upload failed: %s", str(exc))
+            raise AppException(
+                f"Cloudinary upload failed: {exc}",
+                status_code=502,
+                code="STORAGE_UPLOAD_FAILED",
+            )
         return {
             "unique_file_id": unique_id,
             "cloudinary_public_id": result["public_id"],

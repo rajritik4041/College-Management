@@ -3,6 +3,7 @@ export interface PickedFile {
   uri: string;
   name: string;
   type: string;
+  size?: number;
   webFile?: File;
 }
 
@@ -21,6 +22,7 @@ function openBrowserFileDialog(accept: string): Promise<PickedFile | null> {
         uri: URL.createObjectURL(file),
         name: file.name,
         type: file.type || 'application/octet-stream',
+        size: file.size,
         webFile: file,
       });
     };

@@ -54,6 +54,12 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
       setErr('Select a PDF, JPG, or PNG file first');
       return;
     }
+    const maxBytes = 5 * 1024 * 1024;
+    if (selectedFile.size && selectedFile.size > maxBytes) {
+      const mb = (selectedFile.size / (1024 * 1024)).toFixed(2);
+      setErr(`File size (${mb} MB) exceeds the 5 MB limit. Please upload a smaller file.`);
+      return;
+    }
     setUploading(true);
     setProgress(0);
     setErr('');

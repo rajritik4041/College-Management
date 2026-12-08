@@ -5,6 +5,7 @@ export interface PickedFile {
   uri: string;
   name: string;
   type: string;
+  size?: number;
   webFile?: any;
 }
 
@@ -18,6 +19,7 @@ export async function pickPhotoFile(): Promise<PickedFile | null> {
     uri: asset.uri,
     name: asset.fileName || 'photo.jpg',
     type: asset.type || 'image/jpeg',
+    size: asset.fileSize,
   };
 }
 
@@ -30,5 +32,6 @@ export async function pickDocumentFile(): Promise<PickedFile | null> {
     uri: file.uri,
     name: file.name || 'document.pdf',
     type: file.type || 'application/pdf',
+    size: file.size ?? undefined,
   };
 }
