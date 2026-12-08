@@ -1,0 +1,11 @@
+# Root ignore safety rules
+.env
+.env.local
+.env.*.local
+.DS_Store
+Thumbs.db
+*.log
+.venv/
+node_modules/
+__pycache__/
+.pytest_cache/

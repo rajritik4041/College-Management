@@ -1,0 +1,88 @@
+import logging
+from typing import Any
+
+from pymongo import ASCENDING, DESCENDING
+
+logger = logging.getLogger("mcaet.indexes")
+
+
+async def ensure_indexes(db: Any) -> None:
+    """Create all MongoDB indexes safely during startup."""
+    await db["users"].create_index([("email", ASCENDING)], unique=True, name="uq_users_email")
+    await db["users"].create_index([("role", ASCENDING), ("status", ASCENDING)], name="idx_users_role_status")
+
+    await db["refresh_tokens"].create_index([("jti", ASCENDING)], unique=True, name="uq_refresh_jti")
+    await db["refresh_tokens"].create_index([("user_id", ASCENDING), ("family_id", ASCENDING)], name="idx_refresh_user_fam")
+    await db["refresh_tokens"].create_index([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_refresh_exp")
+
+    await db["email_verification_tokens"].create_index([("user_id", ASCENDING)], name="idx_email_ver_user")
+    await db["email_verification_tokens"].create_index([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_email_ver_exp")
+
+    await db["password_reset_tokens"].create_index([("user_id", ASCENDING)], name="idx_pwd_reset_user")
+    await db["password_reset_tokens"].create_index([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_pwd_reset_exp")
+
+    await db["students"].create_index([("user_id", ASCENDING)], unique=True, name="uq_students_user")
+    await db["students"].create_index([("enrollment_number", ASCENDING)], unique=True, name="uq_students_enrollment")
+    await db["students"].create_index(
+        [
+            ("department_code", ASCENDING),
+            ("programme_code", ASCENDING),
+            ("current_academic_year", ASCENDING),
+            ("section_name", ASCENDING),
+            ("application_status", ASCENDING),
+        ],
+        name="idx_students_assignment_scope",
+    )
+
+    await db["professors"].create_index([("user_id", ASCENDING)], unique=True, name="uq_professors_user")
+    await db["professors"].create_index([("employee_id", ASCENDING)], unique=True, name="uq_professors_emp_id")
+    await db["professors"].create_index([("department_code", ASCENDING), ("approval_status", ASCENDING)], name="idx_professors_dept_status")
+
+    await db["departments"].create_index([("code", ASCENDING)], unique=True, name="uq_departments_code")
+    await db["programmes"].create_index([("code", ASCENDING)], unique=True, name="uq_programmes_code")
+    await db["programmes"].create_index([("department_code", ASCENDING)], name="idx_programmes_dept")
+
+    await db["academic_sessions"].create_index([("name", ASCENDING)], unique=True, name="uq_sessions_name")
+    await db["sections"].create_index(
+        [("name", ASCENDING), ("department_code", ASCENDING), ("programme_code", ASCENDING), ("academic_year", ASCENDING)],
+        unique=True,
+        name="uq_sections_scope",
+    )
+
+    await db["professor_assignments"].create_index(
+        [
+            ("professor_user_id", ASCENDING),
+            ("department_code", ASCENDING),
+            ("programme_code", ASCENDING),
+            ("academic_year", ASCENDING),
+            ("section_name", ASCENDING),
+        ],
+        unique=True,
+        name="uq_prof_assignment_scope",
+    )
+    await db["professor_assignments"].create_index([("professor_id", ASCENDING), ("is_active", ASCENDING)], name="idx_prof_assignment_prof")
+
+    await db["academic_qualifications"].create_index([("student_id", ASCENDING)], name="idx_qual_student")
+
+    await db["semester_results"].create_index(
+        [("student_id", ASCENDING), ("semester_number", ASCENDING), ("examination_type", ASCENDING), ("academic_session", ASCENDING)],
+        unique=True,
+        name="uq_semester_student_exam",
+    )
+    await db["semester_results"].create_index([("student_id", ASCENDING), ("verification_status", ASCENDING)], name="idx_semester_status")
+    await db["semester_subjects"].create_index([("semester_result_id", ASCENDING)], name="idx_subjects_semester")
+
+    await db["documents"].create_index([("unique_file_id", ASCENDING)], unique=True, name="uq_documents_file_id")
+    await db["documents"].create_index([("owner_user_id", ASCENDING), ("document_type", ASCENDING), ("is_active", ASCENDING)], name="idx_documents_owner_type")
+    await db["documents"].create_index([("student_id", ASCENDING), ("is_active", ASCENDING)], name="idx_documents_student")
+
+    await db["verification_records"].create_index([("student_id", ASCENDING), ("created_at", DESCENDING)], name="idx_verif_student_date")
+    await db["approval_history"].create_index([("entity_id", ASCENDING), ("created_at", DESCENDING)], name="idx_history_entity_date")
+    await db["correction_requests"].create_index([("student_id", ASCENDING), ("status", ASCENDING)], name="idx_correction_student_status")
+
+    await db["notifications"].create_index([("user_id", ASCENDING), ("is_read", ASCENDING), ("created_at", DESCENDING)], name="idx_notif_user_read")
+    await db["audit_logs"].create_index([("created_at", DESCENDING)], name="idx_audit_created")
+    await db["audit_logs"].create_index([("actor_user_id", ASCENDING), ("action", ASCENDING)], name="idx_audit_actor_action")
+    await db["system_settings"].create_index([("key", ASCENDING)], unique=True, name="uq_system_settings_key")
+
+    logger.info("All MongoDB indexes verified/created")
