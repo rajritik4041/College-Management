@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     API_V1_PREFIX: str = "/api/v1"
     FRONTEND_APP_URL: str = "http://localhost:8081"
-    ALLOWED_ORIGINS: str = "http://localhost:8081,http://localhost:3000"
+    ALLOWED_ORIGINS: str = "http://localhost:8081,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
 
     MONGODB_URL: str = "mongodb://localhost:27017"
     MONGODB_DATABASE: str = "mcaet_academic_records"

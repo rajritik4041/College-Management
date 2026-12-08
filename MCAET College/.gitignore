@@ -71,6 +71,9 @@ yarn-error.log
 .env.local
 .env.*.local
 
+# Web build output
+dist/
+
 # Yarn
 .yarn/*
 !.yarn/patches

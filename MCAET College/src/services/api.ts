@@ -121,7 +121,7 @@ export const studentApi = {
 export const documentApi = {
   async uploadDocument(
     documentType: string,
-    file: { uri: string; name: string; type: string },
+    file: { uri: string; name: string; type: string; webFile?: any },
     onProgress?: (pct: number) => void,
     replaceDocumentId?: string,
   ): Promise<AcademicDocument> {
@@ -130,11 +130,15 @@ export const documentApi = {
     if (replaceDocumentId) {
       form.append('replace_document_id', replaceDocumentId);
     }
-    form.append('file', {
-      uri: file.uri,
-      name: file.name,
-      type: file.type,
-    } as any);
+    if (file.webFile) {
+      form.append('file', file.webFile, file.name);
+    } else {
+      form.append('file', {
+        uri: file.uri,
+        name: file.name,
+        type: file.type,
+      } as any);
+    }
 
     const res = await apiClient.post('/documents/upload', form, {
       headers: { 'Content-Type': 'multipart/form-data' },

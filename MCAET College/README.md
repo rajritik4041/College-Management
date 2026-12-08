@@ -23,17 +23,21 @@ TypeScript **React Native CLI** mobile application (no Expo) for **Mahamaya Coll
 
 ---
 
-## 3. Running Locally & Testing
+## 3. Running Locally & Testing (Web Browser + Android)
 
 ```bash
-# Start Metro bundler
+# Test in Web Browser first (opens http://localhost:3000 via Webpack + react-native-web)
+npm run web
+
+# Start Metro bundler (with cache clear: npm start -- --reset-cache)
 npm start
 
 # Run on Android Emulator / Device
 npm run android
 
-# TypeScript check & Jest unit/integration tests
+# TypeScript check, Web production bundle & Jest unit/integration tests
 npx tsc --noEmit
+npm run web:build
 npm test -- --watchAll=false
 ```
 

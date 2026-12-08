@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { pick, types } from '@react-native-documents/picker';
-import { launchImageLibrary } from 'react-native-image-picker';
 import { Button, Card, HelperText, ProgressBar, Text, useTheme } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
 import { documentApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { PALETTE } from '../../theme/theme';
+import { pickDocumentFile, pickPhotoFile, PickedFile } from '../../utils/filePicker';
 
 const DOC_TYPES = [
   { label: 'Profile Photograph (JPG/PNG)', value: 'profile_photo' },
@@ -23,34 +22,25 @@ const DOC_TYPES = [
 export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
   const theme = useTheme();
   const [docType, setDocType] = useState<string>(route.params?.defaultType || 'tenth_marksheet');
-  const [selectedFile, setSelectedFile] = useState<{ uri: string; name: string; type: string } | null>(null);
+  const [selectedFile, setSelectedFile] = useState<PickedFile | null>(null);
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState('');
 
   const pickImage = async () => {
     setErr('');
-    const res = await launchImageLibrary({ mediaType: 'photo', selectionLimit: 1 });
-    const asset = res.assets?.[0];
-    if (asset?.uri) {
-      setSelectedFile({
-        uri: asset.uri,
-        name: asset.fileName || 'photo.jpg',
-        type: asset.type || 'image/jpeg',
-      });
+    const picked = await pickPhotoFile();
+    if (picked) {
+      setSelectedFile(picked);
     }
   };
 
   const pickDocument = async () => {
     setErr('');
     try {
-      const [file] = await pick({ type: [types.pdf, types.images] });
-      if (file?.uri) {
-        setSelectedFile({
-          uri: file.uri,
-          name: file.name || 'document.pdf',
-          type: file.type || 'application/pdf',
-        });
+      const picked = await pickDocumentFile();
+      if (picked) {
+        setSelectedFile(picked);
       }
     } catch (e: any) {
       if (e?.code !== 'OPERATION_CANCELED') {
