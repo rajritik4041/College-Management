@@ -42,6 +42,7 @@ import { AdminAcademicConfigScreen } from '../screens/admin/AdminAcademicConfigS
 import { AdminAuditLogsScreen } from '../screens/admin/AdminAuditLogsScreen';
 import { AdminCorrectionsScreen } from '../screens/admin/AdminCorrectionsScreen';
 import { AdminDashboardScreen } from '../screens/admin/AdminDashboardScreen';
+import { AdminDocumentsScreen } from '../screens/admin/AdminDocumentsScreen';
 import { AdminProfessorManagementScreen } from '../screens/admin/AdminProfessorManagementScreen';
 import { AdminReportsScreen } from '../screens/admin/AdminReportsScreen';
 import { AdminStudentDetailScreen } from '../screens/admin/AdminStudentDetailScreen';
@@ -185,6 +186,7 @@ export const RootNavigator: React.FC = () => {
             <Stack.Screen name="AdminStudentDetail" component={AdminStudentDetailScreen} />
             <Stack.Screen name="AdminAcademicConfig" component={AdminAcademicConfigScreen} />
             <Stack.Screen name="AdminCorrections" component={AdminCorrectionsScreen} />
+            <Stack.Screen name="AdminDocuments" component={AdminDocumentsScreen} />
             <Stack.Screen name="AdminReports" component={AdminReportsScreen} />
             <Stack.Screen name="AdminAuditLogs" component={AdminAuditLogsScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />

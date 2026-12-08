@@ -20,11 +20,27 @@ class DocumentService:
         content_type: str,
         data: bytes,
         replace_document_id: Optional[str] = None,
+        document_title: Optional[str] = None,
+        document_category: Optional[str] = None,
+        document_description: Optional[str] = None,
+        upload_date: Optional[str] = None,
     ) -> Dict[str, Any]:
         try:
             doc_type_enum = DocumentType(document_type)
         except ValueError:
             raise AppException(f"Invalid document type '{document_type}'", status_code=400, code="INVALID_DOCUMENT_TYPE")
+
+        clean_title = (document_title or "").strip()
+        clean_category = (document_category or "").strip()
+        clean_desc = (document_description or "").strip()
+        clean_date = (upload_date or "").strip() or utc_now().strftime("%Y-%m-%d")
+
+        if doc_type_enum == DocumentType.OTHER and not clean_title:
+            raise AppException(
+                "Document Name / Title is required when uploading Other Institutional Document.",
+                status_code=400,
+                code="DOCUMENT_TITLE_REQUIRED",
+            )
 
         detected_mime = cloudinary_service.validate_file(doc_type_enum.value, content_type, data)
 
@@ -50,6 +66,10 @@ class DocumentService:
             "student_id": student["_id"] if student else None,
             "professor_id": professor["_id"] if professor else None,
             "document_type": doc_type_enum.value,
+            "document_title": clean_title or doc_type_enum.value.replace("_", " ").title(),
+            "document_category": clean_category or doc_type_enum.value,
+            "document_description": clean_desc,
+            "upload_date": clean_date,
             "original_filename": original_filename[:180],
             "mime_type": detected_mime,
             "file_size_bytes": len(data),

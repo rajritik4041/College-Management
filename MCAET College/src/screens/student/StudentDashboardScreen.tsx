@@ -4,6 +4,7 @@ import { Button, Card, Chip, Divider, Text, useTheme } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
+import { ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { StatusBadge } from '../../components/StatusBadge';
 import { studentApi } from '../../services/api';
@@ -68,33 +69,34 @@ export const StudentDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}>
-        {loading ? (
-          <>
-            <SkeletonCard lines={4} />
-            <SkeletonCard lines={3} />
-          </>
-        ) : error && !student ? (
-          <EmptyState icon="wifi-off" title="Unable to Load Profile" description={error} actionLabel="Retry" onAction={load} />
-        ) : student ? (
-          <>
-            <Card style={[styles.heroCard, { backgroundColor: PALETTE.primary }]}>
-              <Card.Content style={{ gap: 6 }}>
-                <View style={styles.heroTop}>
-                  <View style={{ flex: 1 }}>
-                    <Text variant="titleLarge" style={styles.heroName}>
-                      {student.full_name}
-                    </Text>
-                    <Text variant="bodySmall" style={styles.heroMeta}>
-                      Enrollment: {student.enrollment_number}
-                    </Text>
-                    <Text variant="bodySmall" style={styles.heroMeta}>
-                      {student.department_code} • {student.programme_code} • Year {student.current_academic_year} (Sec {student.section_name})
-                    </Text>
+        <ResponsiveContainer size="wide">
+          {loading ? (
+            <>
+              <SkeletonCard lines={4} />
+              <SkeletonCard lines={3} />
+            </>
+          ) : error && !student ? (
+            <EmptyState icon="wifi-off" title="Unable to Load Profile" description={error} actionLabel="Retry" onAction={load} />
+          ) : student ? (
+            <>
+              <Card style={[styles.heroCard, { backgroundColor: PALETTE.primary }]}>
+                <Card.Content style={{ gap: 6 }}>
+                  <View style={styles.heroTop}>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="titleLarge" style={styles.heroName}>
+                        {student.full_name}
+                      </Text>
+                      <Text variant="bodySmall" style={styles.heroMeta}>
+                        Enrollment: {student.enrollment_number}
+                      </Text>
+                      <Text variant="bodySmall" style={styles.heroMeta}>
+                        {student.department_code} • {student.programme_code} • Year {student.current_academic_year} • Semester {student.current_semester} (Sec {student.section_name})
+                      </Text>
+                    </View>
+                    <StatusBadge status={student.application_status} />
                   </View>
-                  <StatusBadge status={student.application_status} />
-                </View>
-              </Card.Content>
-            </Card>
+                </Card.Content>
+              </Card>
 
             {(student.application_status === 'correction_required' || student.application_status === 'rejected') && (
               <Card style={[styles.alertCard, { backgroundColor: PALETTE.warningSoft }]}>
@@ -167,15 +169,17 @@ export const StudentDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
               </Card.Content>
             </Card>
 
-            <View style={styles.grid}>
+            <ResponsiveGrid>
               <Card style={[styles.gridCard, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate('Semesters')}>
                 <Card.Content style={styles.gridContent}>
                   <Icon name="school-outline" size={28} color={PALETTE.primary} />
                   <Text variant="titleSmall" style={styles.gridTitle}>
-                    {student.programme_level === 'PHD' ? 'PhD Research' : 'Semester Results'}
+                    {student.programme_level === 'PHD' ? 'PhD Research' : 'Semester Academics'}
                   </Text>
                   <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {student.programme_level === 'PHD' ? 'Coursework & Thesis' : `${bundle?.semester_results?.length || 0} submitted`}
+                    {student.programme_level === 'PHD'
+                      ? 'Coursework & Thesis'
+                      : `Sem ${student.current_semester} • ${bundle?.semester_results?.length || 0} submitted`}
                   </Text>
                 </Card.Content>
               </Card>
@@ -215,9 +219,10 @@ export const StudentDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
                   </Text>
                 </Card.Content>
               </Card>
-            </View>
-          </>
-        ) : null}
+            </ResponsiveGrid>
+            </>
+          ) : null}
+        </ResponsiveContainer>
       </ScrollView>
     </View>
   );
@@ -225,18 +230,17 @@ export const StudentDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
+  content: { paddingBottom: 32 },
   heroCard: { borderRadius: 16, marginBottom: 14 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   heroName: { color: '#FFFFFF', fontWeight: '700' },
   heroMeta: { color: 'rgba(255,255,255,0.86)', marginTop: 2 },
   alertCard: { borderRadius: 12, marginBottom: 14 },
-  card: { borderRadius: 14, marginBottom: 14 },
+  card: { borderRadius: 14, marginBottom: 14, borderWidth: 1, borderColor: PALETTE.border },
   sectionTitle: { fontWeight: '700', color: PALETTE.primary, marginBottom: 10 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   btnRow: { flexDirection: 'row', gap: 10 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  gridCard: { width: '48%', borderRadius: 14 },
+  gridCard: { borderRadius: 14, borderWidth: 1, borderColor: PALETTE.border },
   gridContent: { alignItems: 'flex-start', gap: 4 },
   gridTitle: { fontWeight: '700', marginTop: 4 },
 });

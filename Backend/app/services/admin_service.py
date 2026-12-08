@@ -1,17 +1,20 @@
 from typing import Any, Dict, List, Optional
 
 from app.core.exceptions import AppException, ConflictException, NotFoundException
-from app.core.security import utc_now
+from app.core.security import hash_password, utc_now
 from app.models.enums import (
+    AccountApprovalStatus,
     ApplicationStatus,
     NotificationCategory,
     ProfessorApprovalStatus,
     UserAccountStatus,
+    UserRole,
 )
 from app.schemas.admin import (
     AcademicSessionUpsertSchema,
     AccountStatusUpdateSchema,
     AdminStudentDecisionSchema,
+    CreateAdminSchema,
     DepartmentUpsertSchema,
     ProfessorApprovalDecisionSchema,
     ProfessorAssignmentCreateSchema,
@@ -28,22 +31,35 @@ from app.utils.mongo import serialize_doc, serialize_list, to_object_id
 class AdminService:
     async def get_dashboard_overview(self, db: Any) -> Dict[str, Any]:
         total_students = await db["students"].count_documents({})
-        approved_students = await db["students"].count_documents({"application_status": ApplicationStatus.APPROVED.value})
+        approved_students = await db["students"].count_documents(
+            {"$or": [{"approval_status": AccountApprovalStatus.APPROVED.value}, {"application_status": ApplicationStatus.APPROVED.value}]}
+        )
+        pending_student_registrations = await db["students"].count_documents(
+            {"approval_status": AccountApprovalStatus.PENDING_ADMIN_APPROVAL.value}
+        )
         pending_registrations = await db["students"].count_documents(
             {
-                "application_status": {
-                    "$in": [
-                        ApplicationStatus.SUBMITTED.value,
-                        ApplicationStatus.PROFESSOR_REVIEW_PENDING.value,
-                        ApplicationStatus.PROFESSOR_APPROVED.value,
-                        ApplicationStatus.ADMIN_REVIEW_PENDING.value,
-                    ]
-                }
+                "$or": [
+                    {"approval_status": AccountApprovalStatus.PENDING_ADMIN_APPROVAL.value},
+                    {
+                        "application_status": {
+                            "$in": [
+                                ApplicationStatus.SUBMITTED.value,
+                                ApplicationStatus.PROFESSOR_REVIEW_PENDING.value,
+                                ApplicationStatus.PROFESSOR_APPROVED.value,
+                                ApplicationStatus.ADMIN_REVIEW_PENDING.value,
+                            ]
+                        }
+                    },
+                ]
             }
         )
         rejected_registrations = await db["students"].count_documents({"application_status": ApplicationStatus.REJECTED.value})
         total_professors = await db["professors"].count_documents({})
         pending_professors = await db["professors"].count_documents({"approval_status": ProfessorApprovalStatus.PENDING.value})
+        total_departments = await db["departments"].count_documents({"is_active": True})
+        total_academic_records = await db["semester_results"].count_documents({})
+        total_uploaded_documents = await db["documents"].count_documents({"is_active": True})
 
         all_students = await db["students"].find(
             {},
@@ -67,10 +83,15 @@ class AdminService:
             "counts": {
                 "total_students": total_students,
                 "approved_students": approved_students,
+                "pending_student_registrations": pending_student_registrations,
                 "pending_registrations": pending_registrations,
                 "rejected_registrations": rejected_registrations,
                 "total_professors": total_professors,
+                "total_faculty": total_professors,
                 "pending_professor_approvals": pending_professors,
+                "total_departments": total_departments,
+                "total_academic_records": total_academic_records,
+                "total_uploaded_documents": total_uploaded_documents,
             },
             "department_statistics": [{"department_code": k, "count": v} for k, v in sorted(dept_stats.items())],
             "programme_statistics": [{"programme_code": k, "count": v} for k, v in sorted(prog_stats.items())],
@@ -209,7 +230,15 @@ class AdminService:
         if existing:
             await db["professor_assignments"].update_one(
                 {"_id": existing["_id"]},
-                {"$set": {"is_active": True, "assigned_by": admin_user["_id"], "updated_at": now}},
+                {
+                    "$set": {
+                        "is_active": True,
+                        "designation": payload.designation or prof.get("designation"),
+                        "responsibilities": payload.responsibilities or "",
+                        "assigned_by": admin_user["_id"],
+                        "updated_at": now,
+                    }
+                },
             )
             asgn_id = existing["_id"]
         else:
@@ -221,6 +250,8 @@ class AdminService:
                     "programme_code": payload.programme_code,
                     "academic_year": payload.academic_year,
                     "section_name": payload.section_name,
+                    "designation": payload.designation or prof.get("designation"),
+                    "responsibilities": payload.responsibilities or "",
                     "is_active": True,
                     "assigned_by": admin_user["_id"],
                     "created_at": now,
@@ -283,6 +314,9 @@ class AdminService:
         semester: Optional[int] = None,
         section_name: Optional[str] = None,
         application_status: Optional[str] = None,
+        approval_status: Optional[str] = None,
+        admission_year: Optional[int] = None,
+        academic_session: Optional[str] = None,
         search: Optional[str] = None,
         page: int = 1,
         page_size: int = 20,
@@ -294,12 +328,18 @@ class AdminService:
             query["programme_code"] = programme_code.strip().upper()
         if academic_year:
             query["current_academic_year"] = academic_year
-        if semester:
+        if semester is not None:
             query["current_semester"] = semester
         if section_name:
             query["section_name"] = section_name.strip().upper()
         if application_status:
             query["application_status"] = application_status
+        if approval_status:
+            query["approval_status"] = approval_status
+        if admission_year:
+            query["admission_year"] = admission_year
+        if academic_session:
+            query["academic_session"] = academic_session.strip()
         if search:
             q = search.strip()
             query["$or"] = [
@@ -594,6 +634,193 @@ class AdminService:
             resource_id=key,
         )
         return {"key": key, "value": payload.value}
+
+    async def create_admin_account(
+        self, db: Any, admin_user: Dict[str, Any], payload: CreateAdminSchema
+    ) -> Dict[str, Any]:
+        if await db["users"].find_one({"email": payload.email}):
+            raise ConflictException("An account with this email already exists", code="DUPLICATE_EMAIL")
+        now = utc_now()
+        res = await db["users"].insert_one(
+            {
+                "email": payload.email,
+                "full_name": payload.full_name.strip(),
+                "password_hash": hash_password(payload.password),
+                "role": UserRole.ADMIN.value,
+                "status": UserAccountStatus.ACTIVE.value,
+                "email_verified": True,
+                "token_version": 0,
+                "last_login_at": None,
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
+        await log_audit_event(
+            db,
+            actor_user_id=str(admin_user["_id"]),
+            actor_role="admin",
+            action="admin_account_created",
+            resource_type="user",
+            resource_id=str(res.inserted_id),
+            details={"email": payload.email},
+        )
+        return serialize_doc(await db["users"].find_one({"_id": res.inserted_id}, {"password_hash": 0}))
+
+    async def decide_student_registration(
+        self, db: Any, admin_user: Dict[str, Any], student_id: str, decision: str, remarks: str = ""
+    ) -> Dict[str, Any]:
+        sid = to_object_id(student_id)
+        if sid is None:
+            raise NotFoundException("Student not found")
+        student = await db["students"].find_one({"_id": sid})
+        if not student:
+            raise NotFoundException("Student not found")
+        if decision not in ("approved", "rejected"):
+            raise AppException("Decision must be 'approved' or 'rejected'", status_code=400, code="INVALID_DECISION")
+
+        now = utc_now()
+        prev = student.get("approval_status") or AccountApprovalStatus.PENDING_ADMIN_APPROVAL.value
+        new_approval = AccountApprovalStatus.APPROVED.value if decision == "approved" else AccountApprovalStatus.REJECTED.value
+        new_user_status = "active" if decision == "approved" else "rejected"
+        new_app_status = student.get("application_status")
+        if decision == "approved" and new_app_status in (None, ApplicationStatus.EMAIL_VERIFICATION_PENDING.value):
+            new_app_status = ApplicationStatus.PROFILE_INCOMPLETE.value
+        elif decision == "rejected":
+            new_app_status = ApplicationStatus.REJECTED.value
+
+        await db["students"].update_one(
+            {"_id": sid},
+            {
+                "$set": {
+                    "approval_status": new_approval,
+                    "application_status": new_app_status,
+                    "admin_remarks": remarks,
+                    "admin_reviewed_at": now,
+                    "admin_reviewed_by": admin_user["_id"],
+                    "updated_at": now,
+                }
+            },
+        )
+        await db["users"].update_one({"_id": student["user_id"]}, {"$set": {"status": new_user_status, "updated_at": now}})
+        await record_approval_history(
+            db,
+            entity_type="student_registration",
+            entity_id=str(sid),
+            from_status=prev,
+            to_status=new_approval,
+            actor_user_id=str(admin_user["_id"]),
+            actor_role="admin",
+            remarks=remarks,
+        )
+        student_user = await db["users"].find_one({"_id": student["user_id"]})
+        if student_user:
+            if decision == "approved":
+                await email_service.send_academic_record_approval(
+                    student_user["email"], student["full_name"], "Student Registration Approved", remarks
+                )
+            else:
+                await email_service.send_academic_record_rejection(
+                    student_user["email"], student["full_name"], "Student Registration", remarks or "Registration rejected"
+                )
+        await create_notification(
+            db,
+            user_id=student["user_id"],
+            title=f"Student Registration {decision.title()}",
+            message=remarks or f"Your student account registration was {decision} by administration.",
+            category=NotificationCategory.APPROVAL if decision == "approved" else NotificationCategory.REJECTION,
+            related_entity_type="student",
+            related_entity_id=str(sid),
+        )
+        await log_audit_event(
+            db,
+            actor_user_id=str(admin_user["_id"]),
+            actor_role="admin",
+            action=f"admin_student_registration_{decision}",
+            resource_type="student",
+            resource_id=str(sid),
+            details={"remarks": remarks},
+        )
+        return serialize_doc(await db["students"].find_one({"_id": sid}))
+
+    async def list_all_documents(
+        self,
+        db: Any,
+        *,
+        document_type: Optional[str] = None,
+        verification_status: Optional[str] = None,
+        search: Optional[str] = None,
+        page: int = 1,
+        page_size: int = 40,
+    ) -> Dict[str, Any]:
+        query: Dict[str, Any] = {"is_active": True}
+        if document_type:
+            query["document_type"] = document_type
+        if verification_status:
+            query["verification_status"] = verification_status
+        if search:
+            q = search.strip()
+            query["$or"] = [
+                {"document_title": {"$regex": q, "$options": "i"}},
+                {"document_category": {"$regex": q, "$options": "i"}},
+                {"original_filename": {"$regex": q, "$options": "i"}},
+            ]
+        total = await db["documents"].count_documents(query)
+        skip = (page - 1) * page_size
+        docs = await db["documents"].find(query).sort("created_at", -1).skip(skip).limit(page_size).to_list(length=page_size)
+        enriched = []
+        for d in docs:
+            item = serialize_doc(d)
+            if d.get("student_id"):
+                st = await db["students"].find_one({"_id": d["student_id"]}, {"full_name": 1, "enrollment_number": 1, "department_code": 1})
+                if st:
+                    item["student_name"] = st.get("full_name")
+                    item["enrollment_number"] = st.get("enrollment_number")
+                    item["department_code"] = st.get("department_code")
+            enriched.append(item)
+        return {"items": enriched, "total": total, "page": page, "page_size": page_size}
+
+    async def verify_document(
+        self, db: Any, admin_user: Dict[str, Any], doc_id: str, decision: str, remarks: str = ""
+    ) -> Dict[str, Any]:
+        oid = to_object_id(doc_id)
+        if oid is None:
+            raise NotFoundException("Document not found")
+        doc = await db["documents"].find_one({"_id": oid})
+        if not doc:
+            raise NotFoundException("Document not found")
+
+        now = utc_now()
+        await db["documents"].update_one(
+            {"_id": oid},
+            {
+                "$set": {
+                    "verification_status": decision,
+                    "verification_remarks": remarks,
+                    "verified_by": admin_user["_id"],
+                    "verified_at": now,
+                    "updated_at": now,
+                }
+            },
+        )
+        await create_notification(
+            db,
+            user_id=doc["owner_user_id"],
+            title=f"Document {decision.replace('_', ' ').title()}",
+            message=remarks or f"Document '{doc.get('document_title') or doc.get('document_type')}' was marked as {decision}.",
+            category=NotificationCategory.APPROVAL if decision == "approved" else NotificationCategory.CORRECTION,
+            related_entity_type="document",
+            related_entity_id=doc_id,
+        )
+        await log_audit_event(
+            db,
+            actor_user_id=str(admin_user["_id"]),
+            actor_role="admin",
+            action="admin_document_verified",
+            resource_type="document",
+            resource_id=doc_id,
+            details={"decision": decision, "remarks": remarks},
+        )
+        return serialize_doc(await db["documents"].find_one({"_id": oid}))
 
 
 admin_service = AdminService()

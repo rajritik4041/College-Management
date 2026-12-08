@@ -11,6 +11,7 @@ from app.schemas.auth import (
     LoginRequest,
     LogoutRequest,
     ProfessorRegisterRequest,
+    ProfessorResubmitRequest,
     RefreshTokenRequest,
     ResendVerificationRequest,
     ResetPasswordRequest,
@@ -51,6 +52,21 @@ async def register_professor(
         payload,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
+    )
+    return {"success": True, "data": data}
+
+
+@router.post("/register/professor/resubmit")
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
+async def resubmit_professor(
+    request: Request,
+    payload: ProfessorResubmitRequest,
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await auth_service.resubmit_professor_registration(
+        db,
+        payload,
+        ip_address=request.client.host if request.client else None,
     )
     return {"success": True, "data": data}
 

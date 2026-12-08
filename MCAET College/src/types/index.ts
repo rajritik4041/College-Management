@@ -100,12 +100,23 @@ export interface SemesterResult {
   result_declaration_date: string;
   sgpa: number;
   cgpa: number;
-  result_status: 'Pass' | 'Fail' | 'Promoted' | 'Result Awaited';
+  result_status: 'Pass' | 'Fail' | 'Back' | 'Incomplete' | 'Promoted' | 'Result Awaited';
   marksheet_doc_id?: string | null;
   verification_status: string;
   is_locked: boolean;
   remarks?: string | null;
   subjects: SemesterSubject[];
+}
+
+export interface SemesterHistoryItem {
+  id: string;
+  student_id: string;
+  from_semester: number;
+  to_semester: number;
+  action: string;
+  academic_session?: string;
+  remarks?: string;
+  created_at: string;
 }
 
 export interface AcademicDocument {
@@ -117,6 +128,13 @@ export interface AcademicDocument {
   unique_file_id: string;
   verification_status: string;
   verification_remarks?: string | null;
+  document_title?: string | null;
+  document_category?: string | null;
+  document_description?: string | null;
+  upload_date?: string | null;
+  student_name?: string;
+  enrollment_number?: string;
+  department_code?: string;
   created_at: string;
 }
 
@@ -136,6 +154,7 @@ export interface StudentRecord {
   current_semester: number;
   section_name: string;
   application_status: ApplicationStatus;
+  approval_status?: string;
   personal_info?: Record<string, any> | null;
   admission_info?: Record<string, any> | null;
   tenth_info?: Record<string, any> | null;
@@ -151,9 +170,24 @@ export interface StudentFullBundle {
   previous_qualifications: Array<Record<string, any>>;
   semester_results: SemesterResult[];
   documents: AcademicDocument[];
+  semester_history?: SemesterHistoryItem[];
   approval_history?: Array<Record<string, any>>;
   correction_requests?: Array<Record<string, any>>;
   verification_records?: Array<Record<string, any>>;
+}
+
+export interface ExportFieldDefinition {
+  key: string;
+  label: string;
+}
+
+export interface ExportPreviewResponse {
+  total: number;
+  selected_fields: string[];
+  column_labels: Record<string, string>;
+  page: number;
+  page_size: number;
+  rows: Array<Record<string, any>>;
 }
 
 export interface NotificationItem {

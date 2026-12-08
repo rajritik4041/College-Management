@@ -41,6 +41,7 @@ async def list_assigned_students(
     semester: Optional[int] = Query(default=None, ge=0, le=8),
     section_name: Optional[str] = Query(default=None),
     status_filter: Optional[str] = Query(default=None, alias="status"),
+    approval_status: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
@@ -56,6 +57,7 @@ async def list_assigned_students(
         semester=semester,
         section_name=section_name,
         status_filter=status_filter,
+        approval_status=approval_status,
         search=search,
         page=page,
         page_size=page_size,
@@ -86,6 +88,24 @@ async def verify_student_record(
         assignments=ctx["assignments"],
         student_id=student_id,
         payload=payload,
+    )
+    return {"success": True, "data": data}
+
+
+@router.post("/students/{student_id}/registration-decision")
+async def professor_decide_student_registration(
+    student_id: str,
+    payload: VerificationDecisionSchema,
+    ctx: Dict[str, Any] = Depends(require_approved_professor),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await professor_service.decide_student_registration(
+        db,
+        user=ctx["user"],
+        assignments=ctx["assignments"],
+        student_id=student_id,
+        decision=payload.decision,
+        remarks=payload.remarks,
     )
     return {"success": True, "data": data}
 

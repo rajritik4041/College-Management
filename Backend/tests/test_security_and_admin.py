@@ -73,9 +73,16 @@ async def test_logout_revocation_account_suspension_correction_unlock_and_admin_
         },
     )
     user_id = s_reg.json()["data"]["user_id"]
+    student_id = s_reg.json()["data"]["student_id"]
     await client.post("/api/v1/auth/verify-email", json={"email": "kiran@mcaet.in", "otp": mail.extract_latest_otp("kiran@mcaet.in")})
+    await client.post(
+        f"/api/v1/admin/students/{student_id}/registration-decision",
+        headers=admin_headers,
+        json={"decision": "approved", "remarks": "Approved for testing"},
+    )
 
     login = await client.post("/api/v1/auth/login", json={"email": "kiran@mcaet.in", "password": "KiranStrong!1"})
+    assert login.status_code == 200
     s_access = login.json()["data"]["access_token"]
     s_refresh = login.json()["data"]["refresh_token"]
     s_headers = {"Authorization": f"Bearer {s_access}"}

@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Card, Divider, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
+import { ResponsiveContainer } from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { StepIndicator } from '../../components/StepIndicator';
 import { studentApi } from '../../services/api';
@@ -226,11 +227,12 @@ export const StudentWizardScreen: React.FC<{ navigation: any; route: any }> = ({
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       <AppHeader title="Student Information Wizard" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <StepIndicator currentStep={step} steps={WIZARD_STEPS} />
-        {loading ? (
-          <SkeletonCard lines={5} />
-        ) : (
-          <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+        <ResponsiveContainer size="medium">
+          <StepIndicator currentStep={step} steps={WIZARD_STEPS} />
+          {loading ? (
+            <SkeletonCard lines={5} />
+          ) : (
+            <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
             <Card.Content>
               {step === 0 && (
                 <>
@@ -362,7 +364,8 @@ export const StudentWizardScreen: React.FC<{ navigation: any; route: any }> = ({
               </View>
             </Card.Content>
           </Card>
-        )}
+          )}
+        </ResponsiveContainer>
       </ScrollView>
     </View>
   );

@@ -86,6 +86,32 @@ async def seed_institutional_config(db: Any) -> None:
         )
 
     await provision_initial_admin(db)
+    await migrate_existing_records(db)
+
+
+async def migrate_existing_records(db: Any) -> None:
+    """Non-destructive migration ensuring pre-existing students/professors have approval_status."""
+    now = utc_now()
+    students = await db["students"].find({"approval_status": {"$in": [None, ""]}}).to_list(length=5000)
+    for st in students:
+        user = await db["users"].find_one({"_id": st["user_id"]})
+        if not user:
+            continue
+        if not user.get("email_verified"):
+            app_stat = "EMAIL_VERIFICATION_PENDING"
+        elif user.get("status") == "suspended" or st.get("application_status") == "suspended":
+            app_stat = "SUSPENDED"
+        elif user.get("status") == "rejected" or st.get("application_status") == "rejected":
+            app_stat = "REJECTED"
+        elif user.get("status") in ("active", "APPROVED"):
+            # Preserve access for pre-upgrade verified/active students
+            app_stat = "APPROVED"
+        else:
+            app_stat = "PENDING_ADMIN_APPROVAL"
+        await db["students"].update_one(
+            {"_id": st["_id"]},
+            {"$set": {"approval_status": app_stat, "updated_at": now}},
+        )
 
 
 async def provision_initial_admin(db: Any) -> None:

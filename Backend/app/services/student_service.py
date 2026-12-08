@@ -3,7 +3,11 @@ from typing import Any, Dict, List
 from app.core.exceptions import AppException, ForbiddenException, NotFoundException
 from app.core.security import utc_now
 from app.models.enums import ApplicationStatus, NotificationCategory, VerificationStatus
-from app.schemas.academic import SemesterCorrectionRequestCreate
+from app.schemas.academic import (
+    SemesterAdvanceSchema,
+    SemesterCorrectionRequestCreate,
+    SemesterUpdateSchema,
+)
 from app.schemas.student import (
     AdmissionInfoSchema,
     ClassTenthInfoSchema,
@@ -36,11 +40,13 @@ class StudentService:
         history = await db["approval_history"].find({"entity_id": str(student["_id"])}).sort("created_at", -1).to_list(length=50)
         corrections = await db["correction_requests"].find({"student_id": student["_id"]}).sort("created_at", -1).to_list(length=30)
         verifications = await db["verification_records"].find({"student_id": student["_id"]}).sort("created_at", -1).to_list(length=50)
+        sem_history = await db["semester_history"].find({"student_id": student["_id"]}).sort("created_at", -1).to_list(length=50)
 
         return {
             "student": serialize_doc(student),
             "previous_qualifications": serialize_list(qualifications),
             "semester_results": serialize_list(semesters),
+            "semester_history": serialize_list(sem_history),
             "documents": serialize_list(documents),
             "approval_history": serialize_list(history),
             "correction_requests": serialize_list(corrections),
@@ -333,6 +339,132 @@ class StudentService:
             details={"target_type": payload.target_type},
         )
         return serialize_doc(await db["correction_requests"].find_one({"_id": res.inserted_id}))
+
+    async def advance_to_next_semester(
+        self, db: Any, user: Dict[str, Any], student: Dict[str, Any], payload: SemesterAdvanceSchema
+    ) -> Dict[str, Any]:
+        programme = await db["programmes"].find_one({"code": student["programme_code"]})
+        if not programme or programme["level"] == "PHD" or int(programme.get("total_semesters", 0)) == 0:
+            raise AppException(
+                "Semester progression is not applicable to PhD research programmes.",
+                status_code=400,
+                code="PHD_NO_SEMESTER_PROGRESSION",
+            )
+        curr_sem = int(student.get("current_semester") or 1)
+        max_sem = int(programme["total_semesters"])
+        if curr_sem >= max_sem:
+            raise AppException(
+                f"You are already in the final configured semester ({max_sem}) for {programme['name']}.",
+                status_code=400,
+                code="FINAL_SEMESTER_REACHED",
+            )
+        next_sem = curr_sem + 1
+        next_year = max(1, (next_sem + 1) // 2)
+        now = utc_now()
+        a_info = dict(student.get("admission_info") or {})
+        a_info["current_semester"] = next_sem
+        a_info["current_academic_year"] = next_year
+
+        await db["students"].update_one(
+            {"_id": student["_id"]},
+            {
+                "$set": {
+                    "current_semester": next_sem,
+                    "current_academic_year": next_year,
+                    "admission_info": a_info,
+                    "updated_at": now,
+                }
+            },
+        )
+        await db["semester_history"].insert_one(
+            {
+                "student_id": student["_id"],
+                "user_id": user["_id"],
+                "from_semester": curr_sem,
+                "to_semester": next_sem,
+                "academic_session": student.get("academic_session"),
+                "action": "move_next",
+                "actor_user_id": user["_id"],
+                "actor_role": user["role"],
+                "remarks": payload.remarks or f"Progressed from Semester {curr_sem} to Semester {next_sem}",
+                "created_at": now,
+            }
+        )
+        await log_audit_event(
+            db,
+            actor_user_id=str(user["_id"]),
+            actor_role=user["role"],
+            action="student_semester_advanced",
+            resource_type="student",
+            resource_id=str(student["_id"]),
+            details={"from_semester": curr_sem, "to_semester": next_sem},
+        )
+        return await self.get_full_profile(db, await db["students"].find_one({"_id": student["_id"]}))
+
+    async def update_semester(
+        self, db: Any, user: Dict[str, Any], student: Dict[str, Any], payload: SemesterUpdateSchema
+    ) -> Dict[str, Any]:
+        programme = await db["programmes"].find_one({"code": student["programme_code"]})
+        if not programme or programme["level"] == "PHD" or int(programme.get("total_semesters", 0)) == 0:
+            raise AppException("Semester editing is not applicable to PhD programmes.", status_code=400, code="PHD_NO_SEMESTER_PROGRESSION")
+        max_sem = int(programme["total_semesters"])
+        if payload.new_semester < 1 or payload.new_semester > max_sem:
+            raise AppException(f"Semester must be between 1 and {max_sem}.", status_code=400, code="SEMESTER_OUT_OF_RANGE")
+
+        curr_sem = int(student.get("current_semester") or 1)
+        if abs(payload.new_semester - curr_sem) > 1:
+            raise AppException(
+                f"Invalid semester jump from Semester {curr_sem} to Semester {payload.new_semester}. Advance one semester at a time.",
+                status_code=400,
+                code="INVALID_SEMESTER_JUMP",
+            )
+
+        next_year = max(1, (payload.new_semester + 1) // 2)
+        now = utc_now()
+        a_info = dict(student.get("admission_info") or {})
+        a_info["current_semester"] = payload.new_semester
+        a_info["current_academic_year"] = next_year
+        if payload.academic_session:
+            a_info["academic_session"] = payload.academic_session
+
+        updates: Dict[str, Any] = {
+            "current_semester": payload.new_semester,
+            "current_academic_year": next_year,
+            "admission_info": a_info,
+            "updated_at": now,
+        }
+        if payload.academic_session:
+            updates["academic_session"] = payload.academic_session
+
+        await db["students"].update_one({"_id": student["_id"]}, {"$set": updates})
+        await db["semester_history"].insert_one(
+            {
+                "student_id": student["_id"],
+                "user_id": user["_id"],
+                "from_semester": curr_sem,
+                "to_semester": payload.new_semester,
+                "academic_session": payload.academic_session or student.get("academic_session"),
+                "action": "edit_semester",
+                "actor_user_id": user["_id"],
+                "actor_role": user["role"],
+                "remarks": payload.reason or f"Updated current semester from {curr_sem} to {payload.new_semester}",
+                "created_at": now,
+            }
+        )
+        await log_audit_event(
+            db,
+            actor_user_id=str(user["_id"]),
+            actor_role=user["role"],
+            action="student_semester_updated",
+            resource_type="student",
+            resource_id=str(student["_id"]),
+            details={"from_semester": curr_sem, "to_semester": payload.new_semester},
+        )
+        return await self.get_full_profile(db, await db["students"].find_one({"_id": student["_id"]}))
+
+    async def get_semester_history(self, db: Any, student_id: Any) -> List[Dict[str, Any]]:
+        rows = await db["semester_history"].find({"student_id": student_id}).sort("created_at", -1).to_list(length=50)
+        return serialize_list(rows)
 
 
 student_service = StudentService()

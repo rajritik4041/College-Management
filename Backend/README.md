@@ -56,11 +56,12 @@ Defined in `app/database/indexes.py` and created automatically at startup:
 ## 3. API Endpoints (`/api/v1`)
 
 ### Authentication (`/api/v1/auth`)
-- `POST /register/student` — Student signup + OTP verification email
-- `POST /register/professor` — Faculty signup (pending admin approval)
+- `POST /register/student` — Student signup (`EMAIL_VERIFICATION_PENDING` -> `PENDING_ADMIN_APPROVAL` after OTP)
+- `POST /register/professor` — Faculty signup (`EMAIL_VERIFICATION_PENDING` -> `PENDING_ADMIN_APPROVAL` after OTP)
+- `POST /register/professor/resubmit` — Resubmit a rejected Faculty registration with updated office order details
 - `POST /verify-email` — Verify email with 6-digit OTP or token
 - `POST /resend-verification` — Resend verification OTP
-- `POST /login` — Argon2id check + JWT access/refresh pair
+- `POST /login` — Argon2id check + JWT access/refresh pair (blocks unless both email verified AND `APPROVED`)
 - `POST /refresh` — Refresh token rotation with reuse detection
 - `POST /logout` — Revoke session / increment `token_version`
 - `POST /forgot-password` & `POST /reset-password` — OTP password reset
@@ -69,39 +70,47 @@ Defined in `app/database/indexes.py` and created automatically at startup:
 ### Academic & Semesters (`/api/v1/academic`)
 - `GET /catalog` — Active departments, programmes, sessions, sections & verified college info
 - `GET /semesters` — Authenticated student's semester results
-- `POST /semesters` — Submit/update unlocked semester result (blocked for PhD & locked records)
+- `POST /semesters` — Submit/update unlocked semester result (mandatory `marksheet_doc_id`, blocked for PhD & locked records)
 
 ### Students (`/api/v1/students`)
-- `GET /me` — Full student record bundle
+- `GET /me` — Full student record bundle (including `semester_history`)
 - `PUT /me/personal`, `PUT /me/admission`, `PUT /me/tenth`, `PUT /me/twelfth` — Multi-step wizard draft saves
 - `POST /me/qualifications`, `DELETE /me/qualifications/{id}` — Previous qualifications
 - `PUT /me/phd-profile` — PhD coursework, progress, comprehensive exam & thesis status
 - `PATCH /me/permitted-profile` — Update permitted contact/hostel info
 - `POST /me/submit` — Submit application for professor verification
 - `POST /me/correction-requests` — Request edit on locked/verified records
+- `POST /me/semester/advance` — Advance `current_semester` by `+1` and record `semester_history`
+- `PATCH /me/semester` — Update semester (`+/-1` validated; blocks invalid jumps)
+- `GET /me/semester-history` — List semester progression audit history
 
 ### Documents (`/api/v1/documents`)
-- `POST /upload` — Multipart PDF/JPG/PNG upload (<= 5 MB, magic-byte validated) to Cloudinary (`authenticated`)
+- `POST /upload` — Multipart PDF/JPG/PNG upload (<= 5 MB, magic-byte validated) to Cloudinary (`authenticated`); supports `document_title`, `document_category`, `document_description`, and `upload_date` (`document_title` required when `document_type="other"`)
 - `GET /my` — List caller's active documents
 - `GET /{document_id}/access-url` — Returns 5-minute signed URL after strict owner/assignment/admin check
 
 ### Professors (`/api/v1/professors`) — Approved Professors Only
 - `GET /dashboard` — Assigned counts & recent decisions
-- `GET /assignments` — Active Department/Programme/Year/Section scopes
-- `GET /students` — Paginated, filtered students strictly within assigned scopes
+- `GET /assignments` — Active Department/Programme/Year/Section/Designation/Responsibilities scopes
+- `GET /students` — Paginated, filtered students strictly within assigned scopes (supports `approval_status`)
 - `GET /students/{student_id}` — Scoped student detail (returns `403` if outside assignment)
+- `POST /students/{student_id}/registration-decision` — Approve/Reject scoped student portal registration
 - `POST /students/{student_id}/verify` — Approve / Reject / Request Correction for application, semester, qualification, document, or section
 - `GET /verification-history` & `PATCH /me`
 
 ### Admin (`/api/v1/admin`) & Reports (`/api/v1/reports`) — Admin Only
-- `GET /admin/dashboard` — Institutional KPIs, department/programme/year breakdowns, recent activities
+- `GET /admin/dashboard` — Institutional KPIs (including student registration queue, faculty, depts, academic records, uploaded documents)
+- `POST /admin/admins` — Provision additional Administrator accounts
 - `GET /admin/professors`, `POST /admin/professors/{id}/decision`, `POST /admin/professor-assignments`, `DELETE /admin/professor-assignments/{id}`
-- `GET /admin/students`, `GET /admin/students/{id}`, `POST /admin/students/{id}/decision`
+- `GET /admin/students`, `GET /admin/students/{id}`, `POST /admin/students/{id}/registration-decision`, `POST /admin/students/{id}/decision`
+- `GET /admin/documents`, `POST /admin/documents/{document_id}/verify` — Filter, view, and verify uploaded student documents
 - `PATCH /admin/users/{user_id}/status` — Activate or suspend accounts
 - `PUT /admin/departments`, `PUT /admin/programmes`, `PUT /admin/sessions`, `PUT /admin/sections`
 - `GET /admin/correction-requests`, `POST /admin/correction-requests/{id}/resolve`
 - `GET /admin/audit-logs`, `GET /admin/settings`, `PUT /admin/settings/{key}`
-- `GET /reports/students?format=csv|json` — Authorized report export
+- `GET /reports/students/fields` — List selectable custom export fields
+- `POST /reports/students/export` — Multi-filter + dynamic Study Year query with `preview`/`csv`/`xlsx`/`pdf` export
+- `GET /reports/students?format=csv|json` — Legacy report export
 
 ### Notifications (`/api/v1/notifications`)
 - `GET ""`, `PATCH /{id}/read`, `POST /read-all`

@@ -161,3 +161,23 @@ class ResetPasswordRequest(BaseModel):
         if self.new_password != self.confirm_password:
             raise ValueError("Passwords do not match")
         return self
+
+
+class ProfessorResubmitRequest(BaseModel):
+    official_email: EmailStr
+    password: str = Field(..., min_length=1, max_length=128)
+    full_name: str = Field(..., min_length=2, max_length=120)
+    designation: str = Field(..., min_length=2, max_length=100)
+    department_code: str = Field(..., min_length=2, max_length=20)
+    mobile_number: str = Field(..., min_length=10, max_length=15)
+    authorization_details: Optional[str] = Field(default="", max_length=500)
+
+    @field_validator("official_email")
+    @classmethod
+    def normalize_email(cls, v: EmailStr) -> str:
+        return str(v).strip().lower()
+
+    @field_validator("department_code")
+    @classmethod
+    def normalize_dept(cls, v: str) -> str:
+        return v.strip().upper()

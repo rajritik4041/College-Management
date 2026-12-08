@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, HelperText, ProgressBar, Text, useTheme } from 'react-native-paper';
+import { Button, Chip, HelperText, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
+import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
 import { documentApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { PALETTE } from '../../theme/theme';
@@ -19,9 +20,23 @@ const DOC_TYPES = [
   { label: 'Other Institutional Document', value: 'other' },
 ];
 
+const OTHER_CATEGORY_PRESETS = [
+  'Income Certificate',
+  'Caste Certificate',
+  'Domicile Certificate',
+  'Transfer Certificate',
+  'Character Certificate',
+  'Migration Certificate',
+  'Gap Certificate',
+];
+
 export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
   const theme = useTheme();
   const [docType, setDocType] = useState<string>(route.params?.defaultType || 'tenth_marksheet');
+  const [documentTitle, setDocumentTitle] = useState('');
+  const [documentCategory, setDocumentCategory] = useState('');
+  const [documentDescription, setDocumentDescription] = useState('');
+  const [uploadDate, setUploadDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [selectedFile, setSelectedFile] = useState<PickedFile | null>(null);
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
@@ -50,6 +65,10 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
   };
 
   const uploadNow = async () => {
+    if (docType === 'other' && documentTitle.trim().length < 2) {
+      setErr('Document Name / Title is required when uploading an Other Institutional Document.');
+      return;
+    }
     if (!selectedFile) {
       setErr('Select a PDF, JPG, or PNG file first');
       return;
@@ -69,6 +88,14 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
         selectedFile,
         pct => setProgress(pct / 100),
         route.params?.replaceDocumentId,
+        docType === 'other'
+          ? {
+              document_title: documentTitle.trim(),
+              document_category: documentCategory.trim() || undefined,
+              document_description: documentDescription.trim() || undefined,
+              upload_date: uploadDate.trim() || undefined,
+            }
+          : undefined,
       );
       navigation.goBack();
     } catch (e) {
@@ -81,37 +108,101 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       <AppHeader title="Upload Academic Document" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-          <Card.Content style={{ gap: 12 }}>
-            <OptionSelector label="Document Type" value={docType} options={DOC_TYPES} onSelect={setDocType} />
-            <View style={styles.row}>
-              <Button mode="outlined" icon="image-outline" onPress={pickImage} style={{ flex: 1 }}>
-                Pick Photo
-              </Button>
-              <Button mode="outlined" icon="file-pdf-box" onPress={pickDocument} style={{ flex: 1 }}>
-                Pick PDF / File
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ResponsiveContainer size="medium">
+          <FormSectionCard
+            title="Secure Document Upload"
+            subtitle="Allowed formats: PDF, JPG, JPEG, PNG (max 5 MB). Documents are verified by Faculty / Admin.">
+            <View style={{ gap: 12 }}>
+              <OptionSelector label="Document Type" value={docType} options={DOC_TYPES} onSelect={setDocType} />
+
+              {docType === 'other' && (
+                <View style={styles.otherBox}>
+                  <Text variant="titleSmall" style={{ fontWeight: '700', color: PALETTE.primary }}>
+                    Other Institutional Document Details
+                  </Text>
+                  <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    Quick Category Selection:
+                  </Text>
+                  <View style={styles.chipRow}>
+                    {OTHER_CATEGORY_PRESETS.map(cat => (
+                      <Chip
+                        key={cat}
+                        selected={documentCategory === cat}
+                        onPress={() => {
+                          setDocumentCategory(cat);
+                          if (!documentTitle.trim()) {
+                            setDocumentTitle(cat);
+                          }
+                        }}>
+                        {cat}
+                      </Chip>
+                    ))}
+                  </View>
+
+                  <ResponsiveGrid>
+                    <TextInput
+                      mode="outlined"
+                      label="Document Name / Title *"
+                      placeholder="e.g. UP Income Certificate 2026"
+                      value={documentTitle}
+                      onChangeText={setDocumentTitle}
+                    />
+                    <TextInput
+                      mode="outlined"
+                      label="Document Category"
+                      placeholder="e.g. Scholarship / Caste / Domicile"
+                      value={documentCategory}
+                      onChangeText={setDocumentCategory}
+                    />
+                    <TextInput
+                      mode="outlined"
+                      label="Upload Date (YYYY-MM-DD)"
+                      value={uploadDate}
+                      onChangeText={setUploadDate}
+                    />
+                  </ResponsiveGrid>
+                  <TextInput
+                    mode="outlined"
+                    label="Document Description (Optional)"
+                    placeholder="Issuing authority, certificate number, or remarks"
+                    multiline
+                    numberOfLines={2}
+                    value={documentDescription}
+                    onChangeText={setDocumentDescription}
+                  />
+                </View>
+              )}
+
+              <ResponsiveGrid>
+                <Button mode="outlined" icon="image-outline" onPress={pickImage}>
+                  Pick Photo (JPG/PNG)
+                </Button>
+                <Button mode="outlined" icon="file-pdf-box" onPress={pickDocument}>
+                  Pick PDF / Document
+                </Button>
+              </ResponsiveGrid>
+
+              {selectedFile && (
+                <Text variant="bodyMedium" style={{ fontWeight: '600', color: PALETTE.primary }}>
+                  Selected: {selectedFile.name} ({selectedFile.type})
+                </Text>
+              )}
+              {uploading && (
+                <View>
+                  <ProgressBar progress={progress} color={PALETTE.accent} style={{ height: 8, borderRadius: 4 }} />
+                  <Text variant="labelSmall" style={{ marginTop: 4 }}>
+                    Uploading... {Math.round(progress * 100)}%
+                  </Text>
+                </View>
+              )}
+              {err ? <HelperText type="error">{err}</HelperText> : null}
+              <Button mode="contained" buttonColor={PALETTE.primary} loading={uploading} disabled={uploading} onPress={uploadNow}>
+                Upload Securely to Vault
               </Button>
             </View>
-            {selectedFile && (
-              <Text variant="bodyMedium" style={{ fontWeight: '600' }}>
-                Selected: {selectedFile.name} ({selectedFile.type})
-              </Text>
-            )}
-            {uploading && (
-              <View>
-                <ProgressBar progress={progress} color={PALETTE.accent} style={{ height: 8, borderRadius: 4 }} />
-                <Text variant="labelSmall" style={{ marginTop: 4 }}>
-                  Uploading... {Math.round(progress * 100)}%
-                </Text>
-              </View>
-            )}
-            {err ? <HelperText type="error">{err}</HelperText> : null}
-            <Button mode="contained" buttonColor={PALETTE.primary} loading={uploading} disabled={uploading} onPress={uploadNow}>
-              Upload Securely to Vault
-            </Button>
-          </Card.Content>
-        </Card>
+          </FormSectionCard>
+        </ResponsiveContainer>
       </ScrollView>
     </View>
   );
@@ -119,7 +210,18 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: 16 },
-  card: { borderRadius: 14 },
-  row: { flexDirection: 'row', gap: 10 },
+  content: { paddingBottom: 32 },
+  otherBox: {
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+    backgroundColor: 'rgba(18, 59, 102, 0.03)',
+    gap: 10,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
 });

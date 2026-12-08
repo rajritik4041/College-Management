@@ -3,14 +3,87 @@ import io
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from app.core.permissions import require_admin
 from app.database.mongodb import get_database
+from app.schemas.admin import StudentExportRequestSchema
 from app.services.audit_service import log_audit_event
+from app.services.export_service import EXPORT_COLUMN_LABELS, export_service
 from app.utils.mongo import serialize_list
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
+
+
+@router.get("/students/fields")
+async def get_export_fields(_: Dict[str, Any] = Depends(require_admin)) -> Dict[str, Any]:
+    return {
+        "success": True,
+        "data": [{"key": k, "label": v} for k, v in EXPORT_COLUMN_LABELS.items()],
+    }
+
+
+@router.post("/students/export")
+async def export_students_custom(
+    payload: StudentExportRequestSchema,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+    db: Any = Depends(get_database),
+):
+    is_file = payload.format in ("csv", "xlsx", "pdf")
+    fields, rows, total = await export_service.query_students_for_export(
+        db,
+        department_code=payload.department_code,
+        programme_code=payload.programme_code,
+        admission_year=payload.admission_year,
+        current_semester=payload.current_semester,
+        section_name=payload.section_name,
+        academic_session=payload.academic_session,
+        student_status=payload.student_status,
+        result_status=payload.result_status,
+        study_year=payload.study_year,
+        manual_year_override=payload.manual_year_override,
+        fields=payload.fields,
+        page=1 if is_file else payload.page,
+        page_size=5000 if is_file else payload.page_size,
+    )
+
+    if payload.format in ("preview", "json"):
+        return {
+            "success": True,
+            "data": {
+                "total": total,
+                "selected_fields": fields,
+                "column_labels": {f: EXPORT_COLUMN_LABELS[f] for f in fields},
+                "page": payload.page,
+                "page_size": payload.page_size,
+                "rows": rows,
+            },
+        }
+
+    await export_service.log_export(db, admin_user, payload.format, len(rows), fields)
+
+    if payload.format == "csv":
+        data = export_service.generate_csv_bytes(fields, rows)
+        return Response(
+            content=data,
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=mcaet_students_report.csv"},
+        )
+
+    if payload.format == "xlsx":
+        data = export_service.generate_xlsx_bytes(fields, rows)
+        return Response(
+            content=data,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": "attachment; filename=mcaet_students_report.xlsx"},
+        )
+
+    pdf_bytes = export_service.generate_pdf_bytes(fields, rows)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=mcaet_students_report.pdf"},
+    )
 
 
 @router.get("/students")

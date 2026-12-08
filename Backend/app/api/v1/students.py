@@ -4,7 +4,11 @@ from fastapi import APIRouter, Depends, status
 
 from app.core.permissions import require_active_student
 from app.database.mongodb import get_database
-from app.schemas.academic import SemesterCorrectionRequestCreate
+from app.schemas.academic import (
+    SemesterAdvanceSchema,
+    SemesterCorrectionRequestCreate,
+    SemesterUpdateSchema,
+)
 from app.schemas.student import (
     AdmissionInfoSchema,
     ClassTenthInfoSchema,
@@ -124,4 +128,33 @@ async def create_correction_request(
     db: Any = Depends(get_database),
 ) -> Dict[str, Any]:
     data = await student_service.create_correction_request(db, ctx["user"], ctx["student"], payload)
+    return {"success": True, "data": data}
+
+
+@router.post("/me/semester/advance")
+async def advance_semester(
+    payload: SemesterAdvanceSchema,
+    ctx: Dict[str, Any] = Depends(require_active_student),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await student_service.advance_to_next_semester(db, ctx["user"], ctx["student"], payload)
+    return {"success": True, "data": data}
+
+
+@router.patch("/me/semester")
+async def update_current_semester(
+    payload: SemesterUpdateSchema,
+    ctx: Dict[str, Any] = Depends(require_active_student),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await student_service.update_semester(db, ctx["user"], ctx["student"], payload)
+    return {"success": True, "data": data}
+
+
+@router.get("/me/semester-history")
+async def get_semester_history(
+    ctx: Dict[str, Any] = Depends(require_active_student),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await student_service.get_semester_history(db, ctx["student"]["_id"])
     return {"success": True, "data": data}

@@ -14,6 +14,10 @@ router = APIRouter(prefix="/documents", tags=["Documents"])
 async def upload_document(
     document_type: str = Form(...),
     replace_document_id: Optional[str] = Form(default=None),
+    document_title: Optional[str] = Form(default=None),
+    document_category: Optional[str] = Form(default=None),
+    document_description: Optional[str] = Form(default=None),
+    upload_date: Optional[str] = Form(default=None),
     file: UploadFile = File(...),
     current_user: Dict[str, Any] = Depends(require_roles(UserRole.STUDENT, UserRole.PROFESSOR, UserRole.ADMIN)),
     db: Any = Depends(get_database),
@@ -27,6 +31,10 @@ async def upload_document(
         content_type=file.content_type or "application/octet-stream",
         data=raw_bytes,
         replace_document_id=replace_document_id,
+        document_title=document_title,
+        document_category=document_category,
+        document_description=document_description,
+        upload_date=upload_date,
     )
     return {"success": True, "data": data}
 

@@ -56,6 +56,24 @@ class AcademicService:
                 code="SEMESTER_OUT_OF_RANGE",
             )
 
+        # Enforce mandatory uploaded semester marksheet belonging to this student
+        doc_oid = to_object_id(payload.marksheet_doc_id)
+        if doc_oid is None:
+            raise AppException(
+                "Original semester marksheet must be uploaded before submitting semester results.",
+                status_code=400,
+                code="MARKSHEET_REQUIRED",
+            )
+        marksheet_doc = await db["documents"].find_one(
+            {"_id": doc_oid, "owner_user_id": user["_id"], "is_active": True}
+        )
+        if not marksheet_doc:
+            raise AppException(
+                "Referenced semester marksheet document was not found or does not belong to you.",
+                status_code=400,
+                code="MARKSHEET_REQUIRED",
+            )
+
         existing = await db["semester_results"].find_one(
             {
                 "student_id": student["_id"],
@@ -86,7 +104,8 @@ class AcademicService:
             "sgpa": payload.sgpa,
             "cgpa": payload.cgpa,
             "result_status": payload.result_status,
-            "marksheet_doc_id": payload.marksheet_doc_id,
+            "marksheet_doc_id": str(marksheet_doc["_id"]),
+            "marksheet_public_id": marksheet_doc.get("cloudinary_public_id"),
             "verification_status": VerificationStatus.SUBMITTED.value,
             "is_locked": False,
             "remarks": None,

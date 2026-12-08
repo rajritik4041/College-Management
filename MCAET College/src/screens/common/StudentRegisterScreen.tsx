@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Button, Card, HelperText, Text, useTheme } from 'react-native-paper';
+import { Button, HelperText, useTheme } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { FormInput } from '../../components/FormInput';
 import { OptionSelector } from '../../components/OptionSelector';
+import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
 import { authApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
@@ -80,58 +81,51 @@ export const StudentRegisterScreen: React.FC<{ navigation: any }> = ({ navigatio
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
       <AppHeader title="Student Registration" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-          <Card.Content>
-            <Text variant="titleMedium" style={{ fontWeight: '700', color: PALETTE.primary, marginBottom: 12 }}>
-              Create Student Account
-            </Text>
+        <ResponsiveContainer size="medium">
+          <FormSectionCard
+            title="Create Student Account"
+            subtitle="After email verification, your registration enters PENDING_ADMIN_APPROVAL until verified by Admin or your assigned Faculty advisor.">
+            <ResponsiveGrid>
+              <FormInput control={control} name="full_name" label="Full Name" />
+              <FormInput control={control} name="email" label="Email Address" keyboardType="email-address" autoCapitalize="none" />
+              <FormInput control={control} name="enrollment_number" label="Enrollment Number" autoCapitalize="characters" />
 
-            <FormInput control={control} name="full_name" label="Full Name" />
-            <FormInput control={control} name="email" label="Email Address" keyboardType="email-address" autoCapitalize="none" />
-            <FormInput control={control} name="enrollment_number" label="Enrollment Number" autoCapitalize="characters" />
+              <OptionSelector
+                label="Department"
+                value={deptCode}
+                options={deptOptions}
+                onSelect={v => setValue('department_code', v)}
+                errorText={errors.department_code?.message as string}
+              />
+              <OptionSelector
+                label="Programme"
+                value={progCode}
+                options={progOptions}
+                onSelect={v => {
+                  setValue('programme_code', v);
+                  if (v.startsWith('PHD')) {
+                    setValue('current_semester', '0');
+                  }
+                }}
+                errorText={errors.programme_code?.message as string}
+              />
 
-            <OptionSelector
-              label="Department"
-              value={deptCode}
-              options={deptOptions}
-              onSelect={v => setValue('department_code', v)}
-              errorText={errors.department_code?.message as string}
-            />
-            <OptionSelector
-              label="Programme"
-              value={progCode}
-              options={progOptions}
-              onSelect={v => {
-                setValue('programme_code', v);
-                if (v.startsWith('PHD')) {
-                  setValue('current_semester', '0');
-                }
-              }}
-              errorText={errors.programme_code?.message as string}
-            />
+              <OptionSelector
+                label="Section"
+                value={sectionName}
+                options={[
+                  { label: 'Section A', value: 'A' },
+                  { label: 'Section B', value: 'B' },
+                  { label: 'Section C', value: 'C' },
+                ]}
+                onSelect={v => setValue('section_name', v)}
+              />
 
-            <View style={styles.row}>
-              <View style={styles.half}>
-                <FormInput control={control} name="admission_year" label="Admission Year" placeholder="e.g. 2024" keyboardType="numeric" />
-              </View>
-              <View style={styles.half}>
-                <FormInput control={control} name="current_semester" label="Current Semester (0 for PhD)" placeholder="e.g. 1 to 8" keyboardType="numeric" />
-              </View>
-            </View>
-
-            <OptionSelector
-              label="Section"
-              value={sectionName}
-              options={[
-                { label: 'Section A', value: 'A' },
-                { label: 'Section B', value: 'B' },
-                { label: 'Section C', value: 'C' },
-              ]}
-              onSelect={v => setValue('section_name', v)}
-            />
-
-            <FormInput control={control} name="password" label="Password" secureTextEntry />
-            <FormInput control={control} name="confirm_password" label="Confirm Password" secureTextEntry />
+              <FormInput control={control} name="admission_year" label="Admission Year" placeholder="e.g. 2024" keyboardType="numeric" />
+              <FormInput control={control} name="current_semester" label="Current Semester (0 for PhD)" placeholder="e.g. 1 to 8" keyboardType="numeric" />
+              <FormInput control={control} name="password" label="Password" secureTextEntry />
+              <FormInput control={control} name="confirm_password" label="Confirm Password" secureTextEntry />
+            </ResponsiveGrid>
 
             {serverError ? <HelperText type="error">{serverError}</HelperText> : null}
 
@@ -144,8 +138,8 @@ export const StudentRegisterScreen: React.FC<{ navigation: any }> = ({ navigatio
               style={styles.btn}>
               Register & Send Verification OTP
             </Button>
-          </Card.Content>
-        </Card>
+          </FormSectionCard>
+        </ResponsiveContainer>
       </ScrollView>
     </View>
   );

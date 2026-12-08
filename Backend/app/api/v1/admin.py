@@ -8,7 +8,9 @@ from app.schemas.admin import (
     AcademicSessionUpsertSchema,
     AccountStatusUpdateSchema,
     AdminStudentDecisionSchema,
+    CreateAdminSchema,
     DepartmentUpsertSchema,
+    DocumentVerifyDecisionSchema,
     ProfessorApprovalDecisionSchema,
     ProfessorAssignmentCreateSchema,
     ProgrammeUpsertSchema,
@@ -85,6 +87,9 @@ async def admin_list_students(
     semester: Optional[int] = Query(default=None, ge=0, le=8),
     section_name: Optional[str] = Query(default=None),
     application_status: Optional[str] = Query(default=None),
+    approval_status: Optional[str] = Query(default=None),
+    admission_year: Optional[int] = Query(default=None),
+    academic_session: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
@@ -99,10 +104,24 @@ async def admin_list_students(
         semester=semester,
         section_name=section_name,
         application_status=application_status,
+        approval_status=approval_status,
+        admission_year=admission_year,
+        academic_session=academic_session,
         search=search,
         page=page,
         page_size=page_size,
     )
+    return {"success": True, "data": data}
+
+
+@router.post("/students/{student_id}/registration-decision")
+async def admin_decide_student_registration(
+    student_id: str,
+    payload: ProfessorApprovalDecisionSchema,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await admin_service.decide_student_registration(db, admin_user, student_id, payload.decision, payload.remarks)
     return {"success": True, "data": data}
 
 
@@ -229,4 +248,46 @@ async def admin_update_setting(
     db: Any = Depends(get_database),
 ) -> Dict[str, Any]:
     data = await admin_service.update_system_setting(db, admin_user, key, payload)
+    return {"success": True, "data": data}
+
+
+@router.post("/admins", status_code=status.HTTP_201_CREATED)
+async def admin_create_admin_account(
+    payload: CreateAdminSchema,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await admin_service.create_admin_account(db, admin_user, payload)
+    return {"success": True, "data": data}
+
+
+@router.get("/documents")
+async def admin_list_documents(
+    document_type: Optional[str] = Query(default=None),
+    verification_status: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=40, ge=1, le=100),
+    _: Dict[str, Any] = Depends(require_admin),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await admin_service.list_all_documents(
+        db,
+        document_type=document_type,
+        verification_status=verification_status,
+        search=search,
+        page=page,
+        page_size=page_size,
+    )
+    return {"success": True, "data": data}
+
+
+@router.post("/documents/{document_id}/verify")
+async def admin_verify_document(
+    document_id: str,
+    payload: DocumentVerifyDecisionSchema,
+    admin_user: Dict[str, Any] = Depends(require_admin),
+    db: Any = Depends(get_database),
+) -> Dict[str, Any]:
+    data = await admin_service.verify_document(db, admin_user, document_id, payload.decision, payload.remarks)
     return {"success": True, "data": data}

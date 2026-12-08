@@ -7,7 +7,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.exceptions import ForbiddenException, UnauthorizedException
 from app.core.security import decode_jwt_token
 from app.database.mongodb import get_database
-from app.models.enums import ProfessorApprovalStatus, UserAccountStatus, UserRole
+from app.models.enums import (
+    AccountApprovalStatus,
+    ProfessorApprovalStatus,
+    UserAccountStatus,
+    UserRole,
+)
 from app.utils.mongo import to_object_id
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -64,11 +69,27 @@ async def require_active_student(
     current_user: Dict[str, Any] = Depends(require_roles(UserRole.STUDENT)),
     db: Any = Depends(get_database),
 ) -> Dict[str, Any]:
+    if current_user.get("status") in (
+        UserAccountStatus.PENDING_APPROVAL.value,
+        UserAccountStatus.PENDING_ADMIN_APPROVAL.value,
+        UserAccountStatus.EMAIL_VERIFICATION_PENDING.value,
+    ):
+        raise ForbiddenException(
+            "Your student account requires administrator or faculty approval before accessing portal resources.",
+            code="PENDING_ADMIN_APPROVAL",
+        )
     student = await db["students"].find_one({"user_id": current_user["_id"]})
     if not student:
         raise ForbiddenException("Student profile not initialized")
-    if student.get("application_status") == "suspended":
+    if student.get("application_status") == "suspended" or student.get("approval_status") == AccountApprovalStatus.SUSPENDED.value:
         raise ForbiddenException("Student account is suspended", code="ACCOUNT_SUSPENDED")
+    if student.get("approval_status") == AccountApprovalStatus.REJECTED.value:
+        raise ForbiddenException("Student registration was rejected", code="ACCOUNT_REJECTED")
+    if student.get("approval_status") not in (None, AccountApprovalStatus.APPROVED.value):
+        raise ForbiddenException(
+            "Student registration approval is still pending.",
+            code="PENDING_ADMIN_APPROVAL",
+        )
     return {"user": current_user, "student": student}
 
 

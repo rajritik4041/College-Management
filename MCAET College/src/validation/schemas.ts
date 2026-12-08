@@ -132,5 +132,5 @@ export const semesterResultSchema = z.object({
   result_declaration_date: z.string().trim().min(8, 'YYYY-MM-DD required'),
   sgpa: numericFloatField('SGPA', 0, 10),
   cgpa: numericFloatField('CGPA', 0, 10),
-  result_status: z.enum(['Pass', 'Fail', 'Promoted', 'Result Awaited']),
+  result_status: z.enum(['Pass', 'Fail', 'Back', 'Incomplete', 'Promoted', 'Result Awaited']),
 });

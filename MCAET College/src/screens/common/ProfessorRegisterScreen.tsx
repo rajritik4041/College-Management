@@ -2,21 +2,39 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Button, Card, HelperText, Text, useTheme } from 'react-native-paper';
+import { Button, Card, HelperText, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { FormInput } from '../../components/FormInput';
 import { OptionSelector } from '../../components/OptionSelector';
+import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
 import { authApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
 import { PALETTE } from '../../theme/theme';
 import { professorRegisterSchema } from '../../validation/schemas';
 
-export const ProfessorRegisterScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+export const ProfessorRegisterScreen: React.FC<{ navigation: any; route?: any }> = ({
+  navigation,
+  route,
+}) => {
   const theme = useTheme();
   const catalog = useAuthStore(s => s.catalog);
   const loadCatalog = useAuthStore(s => s.loadCatalog);
+  const [mode, setMode] = useState<'register' | 'resubmit'>(
+    route?.params?.mode === 'resubmit' ? 'resubmit' : 'register',
+  );
   const [serverError, setServerError] = useState('');
+  const [resubmitMsg, setResubmitMsg] = useState('');
+  const [resubmitForm, setResubmitForm] = useState({
+    official_email: route?.params?.email || '',
+    password: '',
+    full_name: '',
+    designation: 'Assistant Professor',
+    department_code: 'FMPE',
+    mobile_number: '',
+    authorization_details: '',
+  });
+  const [resubmitLoading, setResubmitLoading] = useState(false);
 
   useEffect(() => {
     if (!catalog) {
@@ -61,48 +79,174 @@ export const ProfessorRegisterScreen: React.FC<{ navigation: any }> = ({ navigat
     }
   };
 
+  const onResubmit = async () => {
+    setServerError('');
+    setResubmitMsg('');
+    if (!resubmitForm.official_email || !resubmitForm.password || !resubmitForm.full_name) {
+      setServerError('Please enter your official email, current password, and updated faculty details.');
+      return;
+    }
+    setResubmitLoading(true);
+    try {
+      const res = await authApi.resubmitProfessor(resubmitForm);
+      setResubmitMsg(
+        res.message || 'Faculty registration resubmitted. Status is now PENDING_ADMIN_APPROVAL.',
+      );
+    } catch (err) {
+      setServerError(normalizeApiError(err).message);
+    } finally {
+      setResubmitLoading(false);
+    }
+  };
+
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title="Faculty Registration" onBack={() => navigation.goBack()} />
+      <AppHeader
+        title={mode === 'register' ? 'Faculty Registration' : 'Resubmit Faculty Application'}
+        onBack={() => navigation.goBack()}
+      />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-          <Card.Content>
-            <Text variant="titleMedium" style={{ fontWeight: '700', color: PALETTE.primary }}>
-              Professor Verification Registration
-            </Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4, marginBottom: 14 }}>
-              Faculty accounts require Administrator verification and department/section assignment before accessing student records.
-            </Text>
+        <ResponsiveContainer size="medium">
+          <SegmentedButtons
+            value={mode}
+            onValueChange={v => {
+              setServerError('');
+              setResubmitMsg('');
+              setMode(v as 'register' | 'resubmit');
+            }}
+            buttons={[
+              { value: 'register', label: 'New Registration' },
+              { value: 'resubmit', label: 'Resubmit Rejected' },
+            ]}
+            style={{ marginBottom: 14 }}
+          />
 
-            <FormInput control={control} name="full_name" label="Full Name (with Title)" />
-            <FormInput control={control} name="official_email" label="Official Email" keyboardType="email-address" autoCapitalize="none" />
-            <FormInput control={control} name="employee_id" label="Employee ID" autoCapitalize="characters" />
-            <FormInput control={control} name="designation" label="Designation" />
-            <OptionSelector
-              label="Department"
-              value={deptCode}
-              options={deptOptions}
-              onSelect={v => setValue('department_code', v)}
-              errorText={errors.department_code?.message as string}
-            />
-            <FormInput control={control} name="mobile_number" label="Mobile Number" keyboardType="phone-pad" />
-            <FormInput control={control} name="authorization_details" label="Authorization / Office Order Details" multiline />
-            <FormInput control={control} name="password" label="Password" secureTextEntry />
-            <FormInput control={control} name="confirm_password" label="Confirm Password" secureTextEntry />
+          {mode === 'register' ? (
+            <FormSectionCard
+              title="Professor Verification Registration"
+              subtitle="Faculty accounts require email verification, Administrator approval, and department/section assignment before accessing student records.">
+              <ResponsiveGrid>
+                <FormInput control={control} name="full_name" label="Full Name (with Title)" />
+                <FormInput
+                  control={control}
+                  name="official_email"
+                  label="Official Email"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+                <FormInput control={control} name="employee_id" label="Employee ID" autoCapitalize="characters" />
+                <FormInput control={control} name="designation" label="Designation" />
+                <OptionSelector
+                  label="Department"
+                  value={deptCode}
+                  options={deptOptions}
+                  onSelect={v => setValue('department_code', v)}
+                  errorText={errors.department_code?.message as string}
+                />
+                <FormInput control={control} name="mobile_number" label="Mobile Number" keyboardType="phone-pad" />
+              </ResponsiveGrid>
 
-            {serverError ? <HelperText type="error">{serverError}</HelperText> : null}
+              <FormInput
+                control={control}
+                name="authorization_details"
+                label="Authorization / Office Order Details"
+                multiline
+              />
 
-            <Button
-              mode="contained"
-              buttonColor={PALETTE.primary}
-              loading={isSubmitting}
-              disabled={isSubmitting}
-              onPress={() => handleSubmit(onSubmit)()}
-              style={styles.btn}>
-              Submit Faculty Registration
-            </Button>
-          </Card.Content>
-        </Card>
+              <ResponsiveGrid>
+                <FormInput control={control} name="password" label="Password" secureTextEntry />
+                <FormInput control={control} name="confirm_password" label="Confirm Password" secureTextEntry />
+              </ResponsiveGrid>
+
+              {serverError ? <HelperText type="error">{serverError}</HelperText> : null}
+
+              <Button
+                mode="contained"
+                buttonColor={PALETTE.primary}
+                loading={isSubmitting}
+                disabled={isSubmitting}
+                onPress={() => handleSubmit(onSubmit)()}
+                style={styles.btn}>
+                Register Faculty & Send OTP
+              </Button>
+            </FormSectionCard>
+          ) : (
+            <FormSectionCard
+              title="Correct & Resubmit Rejected Registration"
+              subtitle="Enter your registered official email and password along with updated authorization/office order details.">
+              <ResponsiveGrid>
+                <TextInput
+                  mode="outlined"
+                  label="Official Email"
+                  value={resubmitForm.official_email}
+                  onChangeText={v => setResubmitForm(prev => ({ ...prev, official_email: v }))}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  style={styles.input}
+                />
+                <TextInput
+                  mode="outlined"
+                  label="Account Password"
+                  secureTextEntry
+                  value={resubmitForm.password}
+                  onChangeText={v => setResubmitForm(prev => ({ ...prev, password: v }))}
+                  style={styles.input}
+                />
+                <TextInput
+                  mode="outlined"
+                  label="Full Name (with Title)"
+                  value={resubmitForm.full_name}
+                  onChangeText={v => setResubmitForm(prev => ({ ...prev, full_name: v }))}
+                  style={styles.input}
+                />
+                <TextInput
+                  mode="outlined"
+                  label="Designation"
+                  value={resubmitForm.designation}
+                  onChangeText={v => setResubmitForm(prev => ({ ...prev, designation: v }))}
+                  style={styles.input}
+                />
+                <OptionSelector
+                  label="Department"
+                  value={resubmitForm.department_code}
+                  options={deptOptions}
+                  onSelect={v => setResubmitForm(prev => ({ ...prev, department_code: v }))}
+                />
+                <TextInput
+                  mode="outlined"
+                  label="Mobile Number"
+                  keyboardType="phone-pad"
+                  value={resubmitForm.mobile_number}
+                  onChangeText={v => setResubmitForm(prev => ({ ...prev, mobile_number: v }))}
+                  style={styles.input}
+                />
+              </ResponsiveGrid>
+              <TextInput
+                mode="outlined"
+                label="Updated Authorization / Office Order Details"
+                multiline
+                value={resubmitForm.authorization_details}
+                onChangeText={v => setResubmitForm(prev => ({ ...prev, authorization_details: v }))}
+                style={styles.input}
+              />
+
+              {serverError ? <HelperText type="error">{serverError}</HelperText> : null}
+              {resubmitMsg ? (
+                <Text style={{ color: PALETTE.success, fontWeight: '600', marginBottom: 10 }}>{resubmitMsg}</Text>
+              ) : null}
+
+              <Button
+                mode="contained"
+                buttonColor={PALETTE.primary}
+                loading={resubmitLoading}
+                disabled={resubmitLoading}
+                onPress={onResubmit}
+                style={styles.btn}>
+                Resubmit for Admin Approval
+              </Button>
+            </FormSectionCard>
+          )}
+        </ResponsiveContainer>
       </ScrollView>
     </View>
   );
@@ -110,7 +254,7 @@ export const ProfessorRegisterScreen: React.FC<{ navigation: any }> = ({ navigat
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
-  card: { borderRadius: 14 },
-  btn: { marginTop: 8, borderRadius: 10, paddingVertical: 4 },
+  content: { paddingBottom: 32 },
+  input: { marginBottom: 10 },
+  btn: { marginTop: 10, borderRadius: 10, paddingVertical: 4 },
 });

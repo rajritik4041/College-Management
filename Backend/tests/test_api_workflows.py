@@ -75,7 +75,29 @@ async def test_student_registration_duplicates_email_verification_login_and_pass
     assert r_ver.status_code == 200
     assert r_ver.json()["data"]["verified"] is True
 
-    # Login succeeds after verification
+    # Student still blocked until Admin/Faculty approves registration
+    r_login_pending = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "ananya@student.mcaet.in", "password": "StrongPass!1"},
+    )
+    assert r_login_pending.status_code == 403
+
+    # Admin logs in and approves student registration
+    r_admin = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@mcaet.test.edu.in", "password": "AdminStrong!123"},
+    )
+    assert r_admin.status_code == 200
+    admin_headers = {"Authorization": f"Bearer {r_admin.json()['data']['access_token']}"}
+    student_id = res.json()["data"]["student_id"]
+    r_approve = await client.post(
+        f"/api/v1/admin/students/{student_id}/registration-decision",
+        headers=admin_headers,
+        json={"decision": "approved", "remarks": "Student verified against admission register"},
+    )
+    assert r_approve.status_code == 200
+
+    # Login succeeds after email verification and admin approval
     r_login = await client.post(
         "/api/v1/auth/login",
         json={"email": "ananya@student.mcaet.in", "password": "StrongPass!1"},
@@ -83,6 +105,7 @@ async def test_student_registration_duplicates_email_verification_login_and_pass
     assert r_login.status_code == 200
     tokens = r_login.json()["data"]
     assert tokens["user"]["application_status"] == "profile_incomplete"
+    assert tokens["user"]["approval_status"] == "APPROVED"
 
     # Refresh token rotation + reuse detection
     r_ref = await client.post("/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
@@ -208,7 +231,15 @@ async def test_full_end_to_end_verification_assignment_scoping_documents_and_aud
     )
     s1_id = s1_reg.json()["data"]["student_id"]
     await client.post("/api/v1/auth/verify-email", json={"email": "rohan@mcaet.in", "otp": mail.extract_latest_otp("rohan@mcaet.in")})
+    # Faculty approves Student 1 registration (scoped to professor's department/programme/year/section)
+    r_prof_approve_s1 = await client.post(
+        f"/api/v1/professors/students/{s1_id}/registration-decision",
+        headers=prof_headers,
+        json={"decision": "approved", "remarks": "Approved by assigned faculty"},
+    )
+    assert r_prof_approve_s1.status_code == 200
     s1_login = await client.post("/api/v1/auth/login", json={"email": "rohan@mcaet.in", "password": "StudStrong!1"})
+    assert s1_login.status_code == 200
     s1_headers = {"Authorization": f"Bearer {s1_login.json()['data']['access_token']}"}
 
     s2_reg = await client.post(
@@ -228,7 +259,22 @@ async def test_full_end_to_end_verification_assignment_scoping_documents_and_aud
     )
     s2_id = s2_reg.json()["data"]["student_id"]
     await client.post("/api/v1/auth/verify-email", json={"email": "priya@mcaet.in", "otp": mail.extract_latest_otp("priya@mcaet.in")})
+    # Out-of-scope professor cannot approve Student 2 registration
+    r_prof_forbid_s2 = await client.post(
+        f"/api/v1/professors/students/{s2_id}/registration-decision",
+        headers=prof_headers,
+        json={"decision": "approved", "remarks": "Should be forbidden"},
+    )
+    assert r_prof_forbid_s2.status_code == 403
+    # Admin approves Student 2 registration
+    r_admin_approve_s2 = await client.post(
+        f"/api/v1/admin/students/{s2_id}/registration-decision",
+        headers=admin_headers,
+        json={"decision": "approved", "remarks": "Admin approved"},
+    )
+    assert r_admin_approve_s2.status_code == 200
     s2_login = await client.post("/api/v1/auth/login", json={"email": "priya@mcaet.in", "password": "StudStrong!1"})
+    assert s2_login.status_code == 200
     s2_headers = {"Authorization": f"Bearer {s2_login.json()['data']['access_token']}"}
 
     # Unauthorized: Student cannot hit admin endpoints
@@ -253,6 +299,15 @@ async def test_full_end_to_end_verification_assignment_scoping_documents_and_aud
     )
     assert ok_upload.status_code == 201
     doc_id = ok_upload.json()["data"]["id"]
+
+    sem_upload = await client.post(
+        "/api/v1/documents/upload",
+        headers=s1_headers,
+        data={"document_type": "semester_marksheet"},
+        files={"file": ("sem1_marksheet.pdf", valid_pdf, "application/pdf")},
+    )
+    assert sem_upload.status_code == 201
+    sem_doc_id = sem_upload.json()["data"]["id"]
 
     # Unauthorized cross-student document access blocked
     r_cross_doc = await client.get(f"/api/v1/documents/{doc_id}/access-url", headers=s2_headers)
@@ -326,6 +381,7 @@ async def test_full_end_to_end_verification_assignment_scoping_documents_and_aud
             "sgpa": 8.45,
             "cgpa": 8.45,
             "result_status": "Pass",
+            "marksheet_doc_id": sem_doc_id,
             "subjects": [
                 {
                     "subject_name": "Advanced Farm Power Systems",
@@ -353,6 +409,7 @@ async def test_full_end_to_end_verification_assignment_scoping_documents_and_aud
             "sgpa": 8.0,
             "cgpa": 8.0,
             "result_status": "Pass",
+            "marksheet_doc_id": sem_doc_id,
             "subjects": [
                 {"subject_name": "Test", "subject_code": "T1", "credits": 3, "max_marks": 100, "obtained_marks": 80, "grade": "A"}
             ],
@@ -393,6 +450,7 @@ async def test_full_end_to_end_verification_assignment_scoping_documents_and_aud
             "sgpa": 9.9,
             "cgpa": 9.9,
             "result_status": "Pass",
+            "marksheet_doc_id": sem_doc_id,
             "subjects": [
                 {"subject_name": "Tampered", "subject_code": "FMPE-501", "credits": 4, "max_marks": 100, "obtained_marks": 99, "grade": "O"}
             ],
@@ -457,8 +515,20 @@ async def test_phd_student_research_profile_and_no_btech_semester_forcing(test_c
         },
     )
     assert r_reg.status_code == 201
+    phd_id = r_reg.json()["data"]["student_id"]
     await client.post("/api/v1/auth/verify-email", json={"email": "arjun.phd@mcaet.in", "otp": mail.extract_latest_otp("arjun.phd@mcaet.in")})
+    r_admin = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@mcaet.test.edu.in", "password": "AdminStrong!123"},
+    )
+    admin_headers = {"Authorization": f"Bearer {r_admin.json()['data']['access_token']}"}
+    await client.post(
+        f"/api/v1/admin/students/{phd_id}/registration-decision",
+        headers=admin_headers,
+        json={"decision": "approved", "remarks": "PhD registration approved"},
+    )
     login = await client.post("/api/v1/auth/login", json={"email": "arjun.phd@mcaet.in", "password": "PhdStrong!1"})
+    assert login.status_code == 200
     headers = {"Authorization": f"Bearer {login.json()['data']['access_token']}"}
 
     # PhD cannot be forced into B.Tech semester endpoint
@@ -473,6 +543,7 @@ async def test_phd_student_research_profile_and_no_btech_semester_forcing(test_c
             "sgpa": 8.5,
             "cgpa": 8.5,
             "result_status": "Pass",
+            "marksheet_doc_id": "dummy_doc_id",
             "subjects": [{"subject_name": "Sub", "subject_code": "S1", "credits": 3, "max_marks": 100, "obtained_marks": 85, "grade": "A"}],
         },
     )

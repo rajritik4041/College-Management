@@ -23,6 +23,7 @@ async def ensure_indexes(db: Any) -> None:
 
     await db["students"].create_index([("user_id", ASCENDING)], unique=True, name="uq_students_user")
     await db["students"].create_index([("enrollment_number", ASCENDING)], unique=True, name="uq_students_enrollment")
+    await db["students"].create_index([("approval_status", ASCENDING), ("admission_year", ASCENDING)], name="idx_students_approval_year")
     await db["students"].create_index(
         [
             ("department_code", ASCENDING),
@@ -71,10 +72,12 @@ async def ensure_indexes(db: Any) -> None:
     )
     await db["semester_results"].create_index([("student_id", ASCENDING), ("verification_status", ASCENDING)], name="idx_semester_status")
     await db["semester_subjects"].create_index([("semester_result_id", ASCENDING)], name="idx_subjects_semester")
+    await db["semester_history"].create_index([("student_id", ASCENDING), ("created_at", DESCENDING)], name="idx_sem_history_student")
 
     await db["documents"].create_index([("unique_file_id", ASCENDING)], unique=True, name="uq_documents_file_id")
     await db["documents"].create_index([("owner_user_id", ASCENDING), ("document_type", ASCENDING), ("is_active", ASCENDING)], name="idx_documents_owner_type")
     await db["documents"].create_index([("student_id", ASCENDING), ("is_active", ASCENDING)], name="idx_documents_student")
+    await db["documents"].create_index([("document_type", ASCENDING), ("verification_status", ASCENDING)], name="idx_documents_type_status")
 
     await db["verification_records"].create_index([("student_id", ASCENDING), ("created_at", DESCENDING)], name="idx_verif_student_date")
     await db["approval_history"].create_index([("entity_id", ASCENDING), ("created_at", DESCENDING)], name="idx_history_entity_date")

@@ -103,6 +103,30 @@ describe('Zod Form Validation Schemas', () => {
 
     expect(
       semesterResultSchema.safeParse({
+        semester_number: 3,
+        academic_session: '2026-27',
+        examination_type: 'Backlog',
+        result_declaration_date: '2026-12-01',
+        sgpa: 6.2,
+        cgpa: 7.1,
+        result_status: 'Back',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      semesterResultSchema.safeParse({
+        semester_number: 4,
+        academic_session: '2026-27',
+        examination_type: 'Regular',
+        result_declaration_date: '2026-12-01',
+        sgpa: 0,
+        cgpa: 7.0,
+        result_status: 'Incomplete',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      semesterResultSchema.safeParse({
         semester_number: 2,
         academic_session: '2026-27',
         examination_type: 'Regular',

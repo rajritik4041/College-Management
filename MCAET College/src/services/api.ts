@@ -2,8 +2,11 @@ import { apiClient } from './apiClient';
 import type {
   AcademicDocument,
   AuthUser,
+  ExportFieldDefinition,
+  ExportPreviewResponse,
   NotificationItem,
   PublicCatalog,
+  SemesterHistoryItem,
   SemesterResult,
   StudentFullBundle,
 } from '../types';
@@ -15,6 +18,10 @@ export const authApi = {
   },
   async registerProfessor(payload: Record<string, any>) {
     const res = await apiClient.post('/auth/register/professor', payload);
+    return res.data.data;
+  },
+  async resubmitProfessor(payload: Record<string, any>) {
+    const res = await apiClient.post('/auth/register/professor/resubmit', payload);
     return res.data.data;
   },
   async verifyEmail(payload: { email: string; otp?: string; token?: string }) {
@@ -116,6 +123,22 @@ export const studentApi = {
     const res = await apiClient.post('/students/me/correction-requests', payload);
     return res.data.data;
   },
+  async advanceSemester(remarks = ''): Promise<StudentFullBundle> {
+    const res = await apiClient.post('/students/me/semester/advance', { remarks });
+    return res.data.data;
+  },
+  async updateSemester(payload: {
+    new_semester: number;
+    academic_session?: string;
+    reason?: string;
+  }): Promise<StudentFullBundle> {
+    const res = await apiClient.patch('/students/me/semester', payload);
+    return res.data.data;
+  },
+  async getSemesterHistory(): Promise<SemesterHistoryItem[]> {
+    const res = await apiClient.get('/students/me/semester-history');
+    return res.data.data;
+  },
 };
 
 export const documentApi = {
@@ -124,11 +147,29 @@ export const documentApi = {
     file: { uri: string; name: string; type: string; webFile?: any },
     onProgress?: (pct: number) => void,
     replaceDocumentId?: string,
+    metadata?: {
+      document_title?: string;
+      document_category?: string;
+      document_description?: string;
+      upload_date?: string;
+    },
   ): Promise<AcademicDocument> {
     const form = new FormData();
     form.append('document_type', documentType);
     if (replaceDocumentId) {
       form.append('replace_document_id', replaceDocumentId);
+    }
+    if (metadata?.document_title) {
+      form.append('document_title', metadata.document_title);
+    }
+    if (metadata?.document_category) {
+      form.append('document_category', metadata.document_category);
+    }
+    if (metadata?.document_description) {
+      form.append('document_description', metadata.document_description);
+    }
+    if (metadata?.upload_date) {
+      form.append('upload_date', metadata.upload_date);
     }
     if (file.webFile) {
       form.append('file', file.webFile, file.name);
@@ -181,6 +222,13 @@ export const professorApi = {
     const res = await apiClient.post(`/professors/students/${studentId}/verify`, payload);
     return res.data.data;
   },
+  async decideStudentRegistration(studentId: string, decision: 'approved' | 'rejected', remarks = '') {
+    const res = await apiClient.post(`/professors/students/${studentId}/registration-decision`, {
+      decision,
+      remarks,
+    });
+    return res.data.data;
+  },
   async getVerificationHistory() {
     const res = await apiClient.get('/professors/verification-history');
     return res.data.data;
@@ -222,6 +270,29 @@ export const adminApi = {
   },
   async decideStudent(studentId: string, decision: string, remarks: string) {
     const res = await apiClient.post(`/admin/students/${studentId}/decision`, { decision, remarks });
+    return res.data.data;
+  },
+  async decideStudentRegistration(studentId: string, decision: 'approved' | 'rejected', remarks = '') {
+    const res = await apiClient.post(`/admin/students/${studentId}/registration-decision`, {
+      decision,
+      remarks,
+    });
+    return res.data.data;
+  },
+  async createAdmin(payload: { full_name: string; email: string; password: string }) {
+    const res = await apiClient.post('/admin/admins', payload);
+    return res.data.data;
+  },
+  async listDocuments(params?: Record<string, any>) {
+    const res = await apiClient.get('/admin/documents', { params });
+    return res.data.data;
+  },
+  async verifyDocument(
+    documentId: string,
+    decision: 'approved' | 'rejected' | 'correction_required',
+    remarks = '',
+  ) {
+    const res = await apiClient.post(`/admin/documents/${documentId}/verify`, { decision, remarks });
     return res.data.data;
   },
   async updateUserStatus(userId: string, status: 'active' | 'suspended', reason: string) {
@@ -272,6 +343,30 @@ export const adminApi = {
       responseType: format === 'csv' ? 'text' : 'json',
     });
     return res.data;
+  },
+  async getExportFields(): Promise<ExportFieldDefinition[]> {
+    const res = await apiClient.get('/reports/students/fields');
+    return res.data.data;
+  },
+  async previewStudentsExport(payload: Record<string, any>): Promise<ExportPreviewResponse> {
+    const res = await apiClient.post('/reports/students/export', { ...payload, format: 'preview' });
+    return res.data.data;
+  },
+  async downloadStudentsExport(
+    payload: Record<string, any>,
+    format: 'csv' | 'xlsx' | 'pdf',
+  ): Promise<{ buffer: ArrayBuffer; contentType: string; filename: string }> {
+    const res = await apiClient.post(
+      '/reports/students/export',
+      { ...payload, format },
+      { responseType: 'arraybuffer', timeout: 60000 },
+    );
+    const ext = format;
+    return {
+      buffer: res.data,
+      contentType: String(res.headers?.['content-type'] || 'application/octet-stream'),
+      filename: `mcaet_students_report.${ext}`,
+    };
   },
 };
 

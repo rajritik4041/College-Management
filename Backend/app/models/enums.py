@@ -10,9 +10,19 @@ class UserRole(str, Enum):
 class UserAccountStatus(str, Enum):
     EMAIL_VERIFICATION_PENDING = "email_verification_pending"
     PENDING_APPROVAL = "pending_approval"
+    PENDING_ADMIN_APPROVAL = "PENDING_ADMIN_APPROVAL"
     ACTIVE = "active"
+    APPROVED = "APPROVED"
     REJECTED = "rejected"
     SUSPENDED = "suspended"
+
+
+class AccountApprovalStatus(str, Enum):
+    EMAIL_VERIFICATION_PENDING = "EMAIL_VERIFICATION_PENDING"
+    PENDING_ADMIN_APPROVAL = "PENDING_ADMIN_APPROVAL"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    SUSPENDED = "SUSPENDED"
 
 
 class ApplicationStatus(str, Enum):

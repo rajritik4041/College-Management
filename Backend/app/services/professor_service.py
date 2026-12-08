@@ -3,7 +3,12 @@ from typing import Any, Dict, List, Optional
 from app.core.exceptions import AppException, ForbiddenException, NotFoundException
 from app.core.permissions import student_matches_assignments
 from app.core.security import utc_now
-from app.models.enums import ApplicationStatus, NotificationCategory, VerificationStatus
+from app.models.enums import (
+    AccountApprovalStatus,
+    ApplicationStatus,
+    NotificationCategory,
+    VerificationStatus,
+)
 from app.schemas.professor import ProfessorProfileUpdateSchema, VerificationDecisionSchema
 from app.services.audit_service import log_audit_event, record_approval_history
 from app.services.email_service import email_service
@@ -77,6 +82,7 @@ class ProfessorService:
         semester: Optional[int] = None,
         section_name: Optional[str] = None,
         status_filter: Optional[str] = None,
+        approval_status: Optional[str] = None,
         search: Optional[str] = None,
         page: int = 1,
         page_size: int = 20,
@@ -98,6 +104,8 @@ class ProfessorService:
             filters.append({"section_name": section_name.strip().upper()})
         if status_filter:
             filters.append({"application_status": status_filter})
+        if approval_status:
+            filters.append({"approval_status": approval_status})
         if search:
             q = search.strip()
             filters.append(
@@ -366,6 +374,94 @@ class ProfessorService:
     async def get_verification_history(self, db: Any, professor_user_id: Any) -> List[Dict[str, Any]]:
         items = await db["verification_records"].find({"reviewer_user_id": professor_user_id}).sort("created_at", -1).limit(100).to_list(length=100)
         return serialize_list(items)
+
+    async def decide_student_registration(
+        self,
+        db: Any,
+        *,
+        user: Dict[str, Any],
+        assignments: List[Dict[str, Any]],
+        student_id: str,
+        decision: str,
+        remarks: str = "",
+    ) -> Dict[str, Any]:
+        sid = to_object_id(student_id)
+        if sid is None:
+            raise NotFoundException("Student record not found")
+        student = await db["students"].find_one({"_id": sid})
+        if not student:
+            raise NotFoundException("Student record not found")
+        if not student_matches_assignments(student, assignments):
+            raise ForbiddenException(
+                "Access denied: student is outside your authorized department/section assignments.",
+                code="OUTSIDE_ASSIGNMENT_SCOPE",
+            )
+        if decision not in ("approved", "rejected"):
+            raise AppException("Decision must be 'approved' or 'rejected'", status_code=400, code="INVALID_DECISION")
+
+        now = utc_now()
+        prev = student.get("approval_status") or AccountApprovalStatus.PENDING_ADMIN_APPROVAL.value
+        new_approval = AccountApprovalStatus.APPROVED.value if decision == "approved" else AccountApprovalStatus.REJECTED.value
+        new_user_status = "active" if decision == "approved" else "rejected"
+        new_app_status = student.get("application_status")
+        if decision == "approved" and new_app_status in (None, ApplicationStatus.EMAIL_VERIFICATION_PENDING.value):
+            new_app_status = ApplicationStatus.PROFILE_INCOMPLETE.value
+        elif decision == "rejected":
+            new_app_status = ApplicationStatus.REJECTED.value
+
+        await db["students"].update_one(
+            {"_id": sid},
+            {
+                "$set": {
+                    "approval_status": new_approval,
+                    "application_status": new_app_status,
+                    "professor_remarks": remarks,
+                    "professor_reviewed_at": now,
+                    "professor_reviewed_by": user["_id"],
+                    "updated_at": now,
+                }
+            },
+        )
+        await db["users"].update_one({"_id": student["user_id"]}, {"$set": {"status": new_user_status, "updated_at": now}})
+        await record_approval_history(
+            db,
+            entity_type="student_registration",
+            entity_id=str(sid),
+            from_status=prev,
+            to_status=new_approval,
+            actor_user_id=str(user["_id"]),
+            actor_role="professor",
+            remarks=remarks,
+        )
+        student_user = await db["users"].find_one({"_id": student["user_id"]})
+        if student_user:
+            if decision == "approved":
+                await email_service.send_academic_record_approval(
+                    student_user["email"], student["full_name"], "Student Registration Approved", remarks
+                )
+            else:
+                await email_service.send_academic_record_rejection(
+                    student_user["email"], student["full_name"], "Student Registration", remarks or "Registration rejected"
+                )
+        await create_notification(
+            db,
+            user_id=student["user_id"],
+            title=f"Student Registration {decision.title()}",
+            message=remarks or f"Your registration was {decision} by faculty.",
+            category=NotificationCategory.APPROVAL if decision == "approved" else NotificationCategory.REJECTION,
+            related_entity_type="student",
+            related_entity_id=str(sid),
+        )
+        await log_audit_event(
+            db,
+            actor_user_id=str(user["_id"]),
+            actor_role="professor",
+            action=f"professor_student_registration_{decision}",
+            resource_type="student",
+            resource_id=str(sid),
+            details={"remarks": remarks},
+        )
+        return serialize_doc(await db["students"].find_one({"_id": sid}))
 
 
 professor_service = ProfessorService()

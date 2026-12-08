@@ -24,6 +24,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models.enums import (
+    AccountApprovalStatus,
     ApplicationStatus,
     NotificationCategory,
     ProfessorApprovalStatus,
@@ -35,6 +36,7 @@ from app.schemas.auth import (
     LoginRequest,
     LogoutRequest,
     ProfessorRegisterRequest,
+    ProfessorResubmitRequest,
     RefreshTokenRequest,
     ResendVerificationRequest,
     ResetPasswordRequest,
@@ -115,6 +117,7 @@ class AuthService:
             "current_academic_year": computed_year,
             "current_semester": payload.current_semester,
             "section_name": payload.section_name,
+            "approval_status": AccountApprovalStatus.EMAIL_VERIFICATION_PENDING.value,
             "application_status": ApplicationStatus.EMAIL_VERIFICATION_PENDING.value,
             "personal_info": {
                 "full_name": payload.full_name.strip(),
@@ -335,11 +338,7 @@ class AuthService:
         now = utc_now()
         await db["email_verification_tokens"].update_one({"_id": record["_id"]}, {"$set": {"used": True}})
 
-        new_user_status = (
-            UserAccountStatus.PENDING_APPROVAL.value
-            if user["role"] == UserRole.PROFESSOR.value
-            else UserAccountStatus.ACTIVE.value
-        )
+        new_user_status = UserAccountStatus.PENDING_ADMIN_APPROVAL.value
         await db["users"].update_one(
             {"_id": user["_id"]},
             {"$set": {"email_verified": True, "status": new_user_status, "updated_at": now}},
@@ -347,22 +346,52 @@ class AuthService:
 
         if user["role"] == UserRole.STUDENT.value:
             student = await db["students"].find_one({"user_id": user["_id"]})
-            if student and student.get("application_status") == ApplicationStatus.EMAIL_VERIFICATION_PENDING.value:
+            if student:
                 await db["students"].update_one(
                     {"_id": student["_id"]},
-                    {"$set": {"application_status": ApplicationStatus.PROFILE_INCOMPLETE.value, "updated_at": now}},
+                    {
+                        "$set": {
+                            "approval_status": AccountApprovalStatus.PENDING_ADMIN_APPROVAL.value,
+                            "application_status": (
+                                ApplicationStatus.PROFILE_INCOMPLETE.value
+                                if student.get("application_status") == ApplicationStatus.EMAIL_VERIFICATION_PENDING.value
+                                else student.get("application_status")
+                            ),
+                            "updated_at": now,
+                        }
+                    },
                 )
-            if student:
                 await email_service.send_student_registration_confirmation(
                     user["email"], user["full_name"], student["enrollment_number"]
                 )
-                await create_notification(
+                await notify_admins(
                     db,
-                    user_id=user["_id"],
-                    title="Email Verified",
-                    message="Your email is verified. Complete your academic profile and upload documents to submit.",
+                    title="New Student Registration Pending Approval",
+                    message=f"{user['full_name']} ({student['enrollment_number']}, {student['department_code']}) verified email and awaits approval.",
                     category=NotificationCategory.REGISTRATION,
+                    related_entity_type="student",
+                    related_entity_id=str(student["_id"]),
                 )
+                # Also notify assigned faculty for that department/programme/year/section
+                assignments = await db["professor_assignments"].find(
+                    {"department_code": student["department_code"], "is_active": True}
+                ).to_list(length=50)
+                for asgn in assignments:
+                    if asgn.get("programme_code") and asgn["programme_code"] != student["programme_code"]:
+                        continue
+                    if asgn.get("academic_year") and int(asgn["academic_year"]) != int(student["current_academic_year"]):
+                        continue
+                    if asgn.get("section_name") and asgn["section_name"] != student["section_name"]:
+                        continue
+                    await create_notification(
+                        db,
+                        user_id=asgn["professor_user_id"],
+                        title="Student Registration Pending Approval",
+                        message=f"{user['full_name']} ({student['enrollment_number']}) verified email and awaits approval.",
+                        category=NotificationCategory.REGISTRATION,
+                        related_entity_type="student",
+                        related_entity_id=str(student["_id"]),
+                    )
 
         await log_audit_event(
             db,
@@ -419,9 +448,32 @@ class AuthService:
         if user["role"] == UserRole.PROFESSOR.value:
             prof = await db["professors"].find_one({"user_id": user["_id"]})
             if not prof or prof.get("approval_status") != ProfessorApprovalStatus.APPROVED.value:
+                if prof and prof.get("approval_status") == ProfessorApprovalStatus.REJECTED.value:
+                    raise ForbiddenException(
+                        f"Your faculty registration was rejected: {prof.get('rejection_reason') or 'Contact Admin'}. You may resubmit corrected details.",
+                        code="ACCOUNT_REJECTED",
+                    )
                 raise ForbiddenException(
                     "Your faculty account is pending administrator approval.",
                     code="PROFESSOR_APPROVAL_PENDING",
+                )
+
+        if user["role"] == UserRole.STUDENT.value:
+            student = await db["students"].find_one({"user_id": user["_id"]})
+            if not student:
+                raise ForbiddenException("Student profile not found", code="STUDENT_NOT_FOUND")
+            s_approval = student.get("approval_status")
+            if s_approval == AccountApprovalStatus.REJECTED.value:
+                raise ForbiddenException(
+                    f"Your student registration was rejected: {student.get('admin_remarks') or student.get('professor_remarks') or 'Contact administration.'}",
+                    code="ACCOUNT_REJECTED",
+                )
+            if s_approval == AccountApprovalStatus.SUSPENDED.value:
+                raise ForbiddenException("Your student account has been suspended.", code="ACCOUNT_SUSPENDED")
+            if s_approval != AccountApprovalStatus.APPROVED.value:
+                raise ForbiddenException(
+                    "Your student registration is pending administrator or faculty approval before login.",
+                    code="PENDING_ADMIN_APPROVAL",
                 )
 
         now = utc_now()
@@ -461,6 +513,7 @@ class AuthService:
                     "department_code": student["department_code"],
                     "programme_code": student["programme_code"],
                     "programme_level": student.get("programme_level"),
+                    "approval_status": student.get("approval_status"),
                     "application_status": student["application_status"],
                 }
         elif user["role"] == UserRole.PROFESSOR.value:
@@ -705,6 +758,7 @@ class AuthService:
         if user["role"] == UserRole.STUDENT.value:
             student = await db["students"].find_one({"user_id": user["_id"]})
             if student:
+                base["approval_status"] = student.get("approval_status")
                 base["student_status"] = student.get("application_status")
                 base["professor_remarks"] = student.get("professor_remarks")
                 base["admin_remarks"] = student.get("admin_remarks")
@@ -714,6 +768,70 @@ class AuthService:
                 base["professor_approval_status"] = prof.get("approval_status")
                 base["rejection_reason"] = prof.get("rejection_reason")
         return base
+
+    async def resubmit_professor_registration(
+        self,
+        db: Any,
+        payload: ProfessorResubmitRequest,
+        *,
+        ip_address: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        user = await db["users"].find_one({"email": payload.official_email, "role": UserRole.PROFESSOR.value})
+        if not user or not verify_password(payload.password, user["password_hash"]):
+            raise UnauthorizedException("Invalid email or password", code="INVALID_CREDENTIALS")
+        prof = await db["professors"].find_one({"user_id": user["_id"]})
+        if not prof:
+            raise NotFoundException("Professor profile not found")
+        if prof.get("approval_status") != ProfessorApprovalStatus.REJECTED.value:
+            raise AppException("Only rejected faculty registrations can be resubmitted here", status_code=400, code="INVALID_STATE")
+        dept = await db["departments"].find_one({"code": payload.department_code, "is_active": True})
+        if not dept:
+            raise AppException("Invalid or inactive department", status_code=400, code="INVALID_DEPARTMENT")
+
+        now = utc_now()
+        await db["users"].update_one(
+            {"_id": user["_id"]},
+            {
+                "$set": {
+                    "full_name": payload.full_name.strip(),
+                    "status": UserAccountStatus.PENDING_ADMIN_APPROVAL.value if user.get("email_verified") else UserAccountStatus.EMAIL_VERIFICATION_PENDING.value,
+                    "updated_at": now,
+                }
+            },
+        )
+        await db["professors"].update_one(
+            {"_id": prof["_id"]},
+            {
+                "$set": {
+                    "full_name": payload.full_name.strip(),
+                    "designation": payload.designation.strip(),
+                    "department_code": payload.department_code,
+                    "mobile_number": payload.mobile_number.strip(),
+                    "authorization_details": payload.authorization_details or "",
+                    "approval_status": ProfessorApprovalStatus.PENDING.value,
+                    "rejection_reason": None,
+                    "updated_at": now,
+                }
+            },
+        )
+        await notify_admins(
+            db,
+            title="Faculty Registration Resubmitted",
+            message=f"{payload.full_name.strip()} ({prof['employee_id']}) resubmitted registration for approval.",
+            category=NotificationCategory.REGISTRATION,
+            related_entity_type="professor",
+            related_entity_id=str(prof["_id"]),
+        )
+        await log_audit_event(
+            db,
+            actor_user_id=str(user["_id"]),
+            actor_role="professor",
+            action="professor_resubmitted",
+            resource_type="professor",
+            resource_id=str(prof["_id"]),
+            ip_address=ip_address,
+        )
+        return {"message": "Faculty registration resubmitted for administrator review.", "approval_status": "pending"}
 
 
 auth_service = AuthService()

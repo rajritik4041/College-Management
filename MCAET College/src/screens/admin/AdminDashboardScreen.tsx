@@ -4,6 +4,7 @@ import { Card, Text, useTheme } from 'react-native-paper';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
+import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { adminApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
@@ -37,12 +38,24 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
 
   const c = data?.counts;
 
+  const kpis = [
+    { label: 'Total Students', value: c?.total_students ?? 0, color: PALETTE.primary },
+    { label: 'Approved Students', value: c?.approved_students ?? 0, color: PALETTE.success },
+    { label: 'Pending Student Regs', value: c?.pending_student_registrations ?? 0, color: PALETTE.warning },
+    { label: 'Total Faculty', value: c?.total_faculty ?? c?.total_professors ?? 0, color: PALETTE.accent },
+    { label: 'Pending Faculty', value: c?.pending_professor_approvals ?? 0, color: PALETTE.error },
+    { label: 'Departments', value: c?.total_departments ?? 0, color: PALETTE.primary },
+    { label: 'Academic Records', value: c?.total_academic_records ?? 0, color: PALETTE.secondary },
+    { label: 'Uploaded Documents', value: c?.total_uploaded_documents ?? 0, color: PALETTE.success },
+  ];
+
   const menuItems = [
-    { icon: 'account-group-outline', title: 'Student Management', route: 'AdminStudents' },
-    { icon: 'account-tie-outline', title: 'Professor Approvals & Assignments', route: 'AdminProfessors' },
+    { icon: 'account-group-outline', title: 'Students & Registrations', route: 'AdminStudents' },
+    { icon: 'account-tie-outline', title: 'Faculty, Scopes & Admins', route: 'AdminProfessors' },
+    { icon: 'folder-multiple-outline', title: 'Student Document Vault', route: 'AdminDocuments' },
+    { icon: 'file-export-outline', title: 'Custom Student Report & Export', route: 'AdminReports' },
     { icon: 'domain', title: 'Depts, Programmes & Sessions', route: 'AdminAcademicConfig' },
     { icon: 'comment-check-outline', title: 'Correction Requests', route: 'AdminCorrections' },
-    { icon: 'file-chart-outline', title: 'Authorized Reports', route: 'AdminReports' },
     { icon: 'shield-search', title: 'Audit Logs', route: 'AdminAuditLogs' },
   ];
 
@@ -57,77 +70,79 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}>
-        {loading ? (
-          <>
-            <SkeletonCard lines={4} />
-            <SkeletonCard lines={4} />
-          </>
-        ) : error && !data ? (
-          <EmptyState icon="alert-circle-outline" title="Failed to Load Dashboard" description={error} actionLabel="Retry" onAction={load} />
-        ) : data ? (
-          <>
-            <View style={styles.kpiGrid}>
-              <Card style={[styles.kpiCard, { backgroundColor: theme.colors.surface }]}>
-                <Card.Content>
-                  <Text variant="headlineSmall" style={{ fontWeight: '700', color: PALETTE.primary }}>{c?.total_students ?? 0}</Text>
-                  <Text variant="labelSmall">Total Students</Text>
-                </Card.Content>
-              </Card>
-              <Card style={[styles.kpiCard, { backgroundColor: theme.colors.surface }]}>
-                <Card.Content>
-                  <Text variant="headlineSmall" style={{ fontWeight: '700', color: PALETTE.success }}>{c?.approved_students ?? 0}</Text>
-                  <Text variant="labelSmall">Approved Students</Text>
-                </Card.Content>
-              </Card>
-              <Card style={[styles.kpiCard, { backgroundColor: theme.colors.surface }]}>
-                <Card.Content>
-                  <Text variant="headlineSmall" style={{ fontWeight: '700', color: PALETTE.warning }}>{c?.pending_registrations ?? 0}</Text>
-                  <Text variant="labelSmall">Pending Verifications</Text>
-                </Card.Content>
-              </Card>
-              <Card style={[styles.kpiCard, { backgroundColor: theme.colors.surface }]}>
-                <Card.Content>
-                  <Text variant="headlineSmall" style={{ fontWeight: '700', color: PALETTE.error }}>{c?.pending_professor_approvals ?? 0}</Text>
-                  <Text variant="labelSmall">Pending Professors</Text>
-                </Card.Content>
-              </Card>
-            </View>
+        <ResponsiveContainer size="wide">
+          {loading ? (
+            <>
+              <SkeletonCard lines={4} />
+              <SkeletonCard lines={4} />
+            </>
+          ) : error && !data ? (
+            <EmptyState icon="alert-circle-outline" title="Failed to Load Dashboard" description={error} actionLabel="Retry" onAction={load} />
+          ) : data ? (
+            <>
+              <ResponsiveGrid columns={4} style={{ marginBottom: 14 }}>
+                {kpis.map(k => (
+                  <Card key={k.label} style={[styles.kpiCard, { backgroundColor: theme.colors.surface }]}>
+                    <Card.Content>
+                      <Text variant="headlineSmall" style={{ fontWeight: '700', color: k.color }}>
+                        {k.value}
+                      </Text>
+                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                        {k.label}
+                      </Text>
+                    </Card.Content>
+                  </Card>
+                ))}
+              </ResponsiveGrid>
 
-            <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-              <Card.Content style={{ gap: 6 }}>
-                <Text variant="titleMedium" style={{ fontWeight: '700', color: PALETTE.primary }}>
-                  Department-Wise Students
-                </Text>
-                {data.department_statistics?.length ? (
-                  data.department_statistics.map((d: any) => (
-                    <View key={d.department_code} style={styles.statRow}>
-                      <Text variant="bodyMedium">{d.department_code}</Text>
-                      <Text variant="bodyMedium" style={{ fontWeight: '700' }}>{d.count}</Text>
-                    </View>
-                  ))
-                ) : (
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>No student records yet</Text>
-                )}
-              </Card.Content>
-            </Card>
+              <ResponsiveGrid columns={2}>
+                <FormSectionCard title="Department-Wise Students">
+                  {data.department_statistics?.length ? (
+                    data.department_statistics.map((d: any) => (
+                      <View key={d.department_code} style={styles.statRow}>
+                        <Text variant="bodyMedium">{d.department_code}</Text>
+                        <Text variant="bodyMedium" style={{ fontWeight: '700' }}>{d.count}</Text>
+                      </View>
+                    ))
+                  ) : (
+                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>No student records yet</Text>
+                  )}
+                </FormSectionCard>
 
-            <View style={styles.menuGrid}>
-              {menuItems.map(item => (
-                <Card
-                  key={item.route}
-                  style={[styles.menuCard, { backgroundColor: theme.colors.surface }]}
-                  onPress={() => navigation.navigate(item.route)}>
-                  <Card.Content style={{ gap: 6 }}>
-                    <Icon name={item.icon} size={26} color={PALETTE.primary} />
-                    <Text variant="titleSmall" style={{ fontWeight: '700' }}>
-                      {item.title}
-                    </Text>
-                  </Card.Content>
-                </Card>
-              ))}
-            </View>
-          </>
-        ) : null}
+                <FormSectionCard title="Programme Distribution">
+                  {data.programme_statistics?.length ? (
+                    data.programme_statistics.map((p: any) => (
+                      <View key={p.programme_code} style={styles.statRow}>
+                        <Text variant="bodyMedium">{p.programme_code}</Text>
+                        <Text variant="bodyMedium" style={{ fontWeight: '700' }}>{p.count}</Text>
+                      </View>
+                    ))
+                  ) : (
+                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>No programmes populated yet</Text>
+                  )}
+                </FormSectionCard>
+              </ResponsiveGrid>
+
+              <FormSectionCard title="Administration Modules" subtitle="Manage approvals, academic structures, documents, and custom exports.">
+                <ResponsiveGrid columns={3}>
+                  {menuItems.map(item => (
+                    <Card
+                      key={item.route}
+                      style={[styles.menuCard, { backgroundColor: theme.colors.surface }]}
+                      onPress={() => navigation.navigate(item.route)}>
+                      <Card.Content style={{ gap: 6 }}>
+                        <Icon name={item.icon} size={26} color={PALETTE.primary} />
+                        <Text variant="titleSmall" style={{ fontWeight: '700' }}>
+                          {item.title}
+                        </Text>
+                      </Card.Content>
+                    </Card>
+                  ))}
+                </ResponsiveGrid>
+              </FormSectionCard>
+            </>
+          ) : null}
+        </ResponsiveContainer>
       </ScrollView>
     </View>
   );
@@ -135,11 +150,8 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
-  kpiCard: { width: '48%', borderRadius: 12 },
-  card: { borderRadius: 14, marginBottom: 14 },
+  content: { paddingBottom: 32 },
+  kpiCard: { borderRadius: 12, borderWidth: 1, borderColor: PALETTE.border },
   statRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
-  menuGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  menuCard: { width: '48%', borderRadius: 14 },
+  menuCard: { borderRadius: 12, borderWidth: 1, borderColor: PALETTE.border },
 });

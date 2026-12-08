@@ -1,6 +1,6 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class ProfessorApprovalDecisionSchema(BaseModel):
@@ -14,11 +14,55 @@ class ProfessorAssignmentCreateSchema(BaseModel):
     programme_code: Optional[str] = Field(default=None, max_length=30)
     academic_year: Optional[int] = Field(default=None, ge=1, le=5)
     section_name: Optional[str] = Field(default=None, max_length=10)
+    designation: Optional[str] = Field(default=None, max_length=100)
+    responsibilities: Optional[str] = Field(default=None, max_length=400)
 
     @field_validator("department_code", "programme_code", "section_name")
     @classmethod
     def normalize_upper(cls, v: Optional[str]) -> Optional[str]:
         return v.strip().upper() if v else v
+
+
+class CreateAdminSchema(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: EmailStr
+    password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def norm_email(cls, v: EmailStr) -> str:
+        return str(v).strip().lower()
+
+
+class DocumentVerifyDecisionSchema(BaseModel):
+    decision: str = Field(..., pattern=r"^(approved|rejected|correction_required)$")
+    remarks: str = Field(default="", max_length=500)
+
+
+class StudentExportRequestSchema(BaseModel):
+    department_code: Optional[str] = None
+    programme_code: Optional[str] = None
+    admission_year: Optional[int] = None
+    current_semester: Optional[int] = None
+    section_name: Optional[str] = None
+    academic_session: Optional[str] = None
+    student_status: Optional[str] = None
+    result_status: Optional[str] = None
+    study_year: Optional[int] = Field(default=None, ge=1, le=6)
+    manual_year_override: bool = False
+    fields: List[str] = Field(
+        default_factory=lambda: [
+            "enrollment_number",
+            "full_name",
+            "department",
+            "programme",
+            "current_semester",
+            "section",
+        ]
+    )
+    format: str = Field(default="preview", pattern=r"^(preview|json|csv|xlsx|pdf)$")
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=50, ge=1, le=500)
 
 
 class DepartmentUpsertSchema(BaseModel):

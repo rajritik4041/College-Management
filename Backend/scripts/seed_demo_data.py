@@ -279,6 +279,7 @@ async def seed_demo_records(db: Any) -> Dict[str, Any]:
                     "current_academic_year": item["current_academic_year"],
                     "current_semester": item["current_semester"],
                     "section_name": item["section_name"],
+                    "approval_status": "APPROVED",
                     "application_status": item["application_status"],
                     "personal_info": {
                         "full_name": item["full_name"],
