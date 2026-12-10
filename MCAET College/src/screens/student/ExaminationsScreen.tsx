@@ -1,18 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
-import { FormSectionCard, ResponsiveContainer } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  SubItemCard,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { examinationApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useT } from '../../store/i18nStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { ExaminationItem } from '../../types';
 import { triggerBinaryFileDownload } from '../../utils/downloadHelper';
 
 export const ExaminationsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const { t, tErr } = useT();
   const [exams, setExams] = useState<ExaminationItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,7 +88,7 @@ export const ExaminationsScreen: React.FC<{ navigation: any }> = ({ navigation }
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader
         title={t('exam.title')}
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
@@ -90,18 +96,17 @@ export const ExaminationsScreen: React.FC<{ navigation: any }> = ({ navigation }
         onRightAction={loadExams}
       />
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadExams(); }} />}
-      >
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadExams(); }} />}>
         <ResponsiveContainer size="medium">
           {err ? <HelperText type="error" visible>{err}</HelperText> : null}
-          {msg ? <HelperText type="info" visible style={{ color: PALETTE.success }}>{msg}</HelperText> : null}
+          {msg ? <HelperText type="info" visible style={{ color: colors.success }}>{msg}</HelperText> : null}
 
           {loading ? (
-            <Text style={styles.muted}>{t('common.loading')}</Text>
+            <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.loading')}</Text>
           ) : exams.length === 0 ? (
             <FormSectionCard title={t('exam.title')}>
-              <Text style={styles.muted}>{t('common.noData')}</Text>
+              <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.noData')}</Text>
             </FormSectionCard>
           ) : (
             exams.map(exam => {
@@ -111,34 +116,33 @@ export const ExaminationsScreen: React.FC<{ navigation: any }> = ({ navigation }
                 <FormSectionCard
                   key={exam.id}
                   title={`${exam.exam_session_name} (${exam.academic_session})`}
-                  subtitle={`${exam.department_code} • ${exam.programme_code} • Sem ${exam.semester_number} • ${exam.exam_type}`}
-                >
+                  subtitle={`${exam.department_code} • ${exam.programme_code} • Sem ${exam.semester_number} • ${exam.exam_type}`}>
                   <View style={styles.rowBetween}>
                     <Chip icon="calendar-clock">Deadline: {exam.application_deadline}</Chip>
                     <Chip icon={elig?.eligible ? 'check-circle' : 'alert-circle'}>
                       {elig?.eligible ? t('exam.eligible') : t('exam.notEligible')}
                     </Chip>
                   </View>
-                  <Text style={styles.meta}>Centre: {exam.exam_centre}</Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>Centre: {exam.exam_centre}</Text>
                   {elig?.attendance_pct !== undefined ? (
-                    <Text style={styles.meta}>
+                    <Text style={[styles.meta, { color: colors.textSecondary }]}>
                       Recorded Attendance: {elig.attendance_pct}% ({elig.marked_classes || 0} classes marked)
                     </Text>
                   ) : null}
 
                   {elig && !elig.eligible && elig.reasons.length > 0 ? (
-                    <View style={styles.warnBox}>
+                    <View style={[styles.warnBox, { backgroundColor: colors.errorSoft }]}>
                       {elig.reasons.map((r, idx) => (
-                        <Text key={idx} style={styles.warnText}>• {r}</Text>
+                        <Text key={idx} style={[styles.warnText, { color: colors.error }]}>• {r}</Text>
                       ))}
                     </View>
                   ) : null}
 
                   {exam.schedules && exam.schedules.length > 0 ? (
                     <View style={styles.block}>
-                      <Text variant="labelLarge" style={styles.subhead}>{t('exam.schedules')}</Text>
+                      <Text variant="labelLarge" style={[styles.subhead, { color: colors.primary }]}>{t('exam.schedules')}</Text>
                       {exam.schedules.map((slot, idx) => (
-                        <Text key={idx} style={styles.slotText}>
+                        <Text key={idx} style={[styles.slotText, { color: colors.textMain }]}>
                           {slot.subject_code} ({slot.subject_name}) — {slot.exam_date} | {slot.start_time}–{slot.end_time} | {slot.exam_centre}
                         </Text>
                       ))}
@@ -146,17 +150,17 @@ export const ExaminationsScreen: React.FC<{ navigation: any }> = ({ navigation }
                   ) : null}
 
                   {app ? (
-                    <View style={styles.appBox}>
+                    <SubItemCard style={styles.appBox}>
                       <View style={styles.rowBetween}>
-                        <Text variant="titleSmall">Application Status</Text>
+                        <Text variant="titleSmall" style={{ color: colors.textMain, fontWeight: '700' }}>Application Status</Text>
                         <StatusBadge status={app.status} />
                       </View>
-                      {app.roll_number ? <Text style={styles.boldText}>Exam Roll No: {app.roll_number}</Text> : null}
-                      <Text style={styles.meta}>Subjects: {(app.subjects_applied || []).join(', ')}</Text>
-                      {app.remarks ? <Text style={styles.meta}>Remarks: {app.remarks}</Text> : null}
+                      {app.roll_number ? <Text style={[styles.boldText, { color: colors.primary }]}>Exam Roll No: {app.roll_number}</Text> : null}
+                      <Text style={[styles.meta, { color: colors.textSecondary }]}>Subjects: {(app.subjects_applied || []).join(', ')}</Text>
+                      {app.remarks ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Remarks: {app.remarks}</Text> : null}
                       {app.results ? (
-                        <View style={styles.resultBox}>
-                          <Text style={styles.boldText}>
+                        <View style={[styles.resultBox, { backgroundColor: colors.successSoft }]}>
+                          <Text style={[styles.boldText, { color: colors.success }]}>
                             Published Result: {app.results.result_status || 'Declared'}
                             {app.results.sgpa != null ? ` • SGPA: ${app.results.sgpa}` : ''}
                             {app.results.cgpa != null ? ` • CGPA: ${app.results.cgpa}` : ''}
@@ -167,14 +171,15 @@ export const ExaminationsScreen: React.FC<{ navigation: any }> = ({ navigation }
                         <Button
                           mode="contained"
                           icon="file-pdf-box"
+                          buttonColor={colors.primary}
+                          textColor="#FFFFFF"
                           loading={downloadingId === app.id}
                           onPress={() => downloadAdmitCard(app.id)}
-                          style={styles.btn}
-                        >
+                          style={styles.btn}>
                           {t('exam.downloadAdmit')}
                         </Button>
                       ) : null}
-                    </View>
+                    </SubItemCard>
                   ) : (
                     <View style={styles.block}>
                       <TextInput
@@ -193,10 +198,11 @@ export const ExaminationsScreen: React.FC<{ navigation: any }> = ({ navigation }
                       />
                       <Button
                         mode="contained"
+                        buttonColor={colors.primary}
+                        textColor="#FFFFFF"
                         disabled={!elig?.eligible || submittingId === exam.id}
                         loading={submittingId === exam.id}
-                        onPress={() => submitForm(exam)}
-                      >
+                        onPress={() => submitForm(exam)}>
                         {t('exam.applyForm')}
                       </Button>
                     </View>
@@ -213,18 +219,17 @@ export const ExaminationsScreen: React.FC<{ navigation: any }> = ({ navigation }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 32 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 },
-  meta: { color: PALETTE.textSecondary, fontSize: 13, marginTop: 3 },
-  muted: { textAlign: 'center', color: PALETTE.textSecondary, marginTop: 16 },
-  warnBox: { backgroundColor: '#FEF2F2', borderRadius: 8, padding: 10, marginTop: 8 },
-  warnText: { color: PALETTE.error, fontSize: 12 },
+  meta: { fontSize: 13, marginTop: 3 },
+  muted: { textAlign: 'center', marginTop: 16 },
+  warnBox: { borderRadius: 8, padding: 10, marginTop: 8, gap: 3 },
+  warnText: { fontSize: 12 },
   block: { marginTop: 10, gap: 6 },
   subhead: { fontWeight: '700', marginBottom: 2 },
-  slotText: { fontSize: 12.5, color: PALETTE.textMain },
-  appBox: { backgroundColor: '#F8FAFC', borderRadius: 10, padding: 12, marginTop: 10, borderWidth: 1, borderColor: '#E2E8F0' },
-  boldText: { fontWeight: '700', marginTop: 4, color: PALETTE.primary },
-  resultBox: { marginTop: 8, padding: 8, backgroundColor: '#ECFDF5', borderRadius: 8 },
+  slotText: { fontSize: 12.5 },
+  appBox: { marginTop: 10, marginBottom: 0 },
+  boldText: { fontWeight: '700', marginTop: 4 },
+  resultBox: { marginTop: 8, padding: 8, borderRadius: 8 },
   input: { marginBottom: 6 },
   btn: { marginTop: 10 },
 });

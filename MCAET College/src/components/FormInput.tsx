@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Control, Controller, FieldPath, FieldValues } from 'react-hook-form';
-import { Text, TextInput, TextInputProps, useTheme } from 'react-native-paper';
+import { Text, TextInput, TextInputProps } from 'react-native-paper';
+import { useAppColors } from '../theme/theme';
 
 interface FormInputProps<T extends FieldValues> extends Omit<TextInputProps, 'value' | 'onChangeText'> {
   control: Control<T>;
@@ -13,9 +14,10 @@ export function FormInput<T extends FieldValues>({
   control,
   name,
   label,
+  style,
   ...rest
 }: FormInputProps<T>) {
-  const theme = useTheme();
+  const colors = useAppColors();
   return (
     <Controller
       control={control}
@@ -29,10 +31,11 @@ export function FormInput<T extends FieldValues>({
             onBlur={onBlur}
             onChangeText={onChange}
             error={Boolean(error)}
+            style={style}
             {...rest}
           />
           {error?.message ? (
-            <Text style={[styles.err, { color: theme.colors.error }]}>{error.message}</Text>
+            <Text style={[styles.err, { color: colors.error }]}>{error.message}</Text>
           ) : null}
         </View>
       )}
@@ -41,6 +44,6 @@ export function FormInput<T extends FieldValues>({
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginBottom: 10 },
+  wrap: { marginBottom: 6, minWidth: 0 },
   err: { fontSize: 12, marginTop: 3, marginLeft: 4 },
 });

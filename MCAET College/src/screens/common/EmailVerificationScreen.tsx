@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Card, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
-import { ResponsiveContainer } from '../../components/ResponsiveLayout';
+import { ResponsiveContainer, useScrollBottomPadding } from '../../components/ResponsiveLayout';
 import { authApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 
 export const EmailVerificationScreen: React.FC<{ navigation: any; route: any }> = ({
   navigation,
   route,
 }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [email, setEmail] = useState(route.params?.email || '');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
@@ -49,16 +50,16 @@ export const EmailVerificationScreen: React.FC<{ navigation: any; route: any }> 
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader title="Email Verification" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="narrow">
-          <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+          <Card style={[styles.card, CARD_SHADOW, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Card.Content>
-              <Text variant="titleMedium" style={{ fontWeight: '700', color: PALETTE.primary }}>
+              <Text variant="titleMedium" style={[styles.title, { color: colors.primary }]}>
                 Verify Your Email Address
               </Text>
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4, marginBottom: 14 }}>
+              <Text variant="bodySmall" style={[styles.subtitle, { color: colors.textSecondary }]}>
                 Step 1 of 2: Enter the 6-digit OTP sent to your email. Step 2: Admin / authorized Faculty approves your registration before portal login.
               </Text>
               <TextInput
@@ -81,14 +82,14 @@ export const EmailVerificationScreen: React.FC<{ navigation: any; route: any }> 
               />
               {error ? <HelperText type="error">{error}</HelperText> : null}
               {message ? (
-                <View style={[styles.infoBox, { backgroundColor: verifiedDone ? PALETTE.successSoft : PALETTE.infoSoft }]}>
-                  <Text style={{ color: verifiedDone ? PALETTE.success : PALETTE.primary, fontWeight: '600' }}>
+                <View style={[styles.infoBox, { backgroundColor: verifiedDone ? colors.successSoft : colors.infoSoft }]}>
+                  <Text style={[styles.infoText, { color: verifiedDone ? colors.success : colors.primary }]}>
                     {message}
                   </Text>
                 </View>
               ) : null}
 
-              <Button mode="contained" buttonColor={PALETTE.primary} loading={loading} onPress={handleVerify} style={styles.btn}>
+              <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={loading} onPress={handleVerify} style={styles.btn}>
                 Verify Email
               </Button>
               <Button mode="text" onPress={handleResend} style={styles.btn}>
@@ -107,9 +108,11 @@ export const EmailVerificationScreen: React.FC<{ navigation: any; route: any }> 
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingBottom: 28 },
-  card: { borderRadius: 14, borderWidth: 1, borderColor: PALETTE.border },
+  card: { borderRadius: RADII.lg, borderWidth: 1 },
+  title: { fontWeight: '700' },
+  subtitle: { marginTop: 4, marginBottom: 14, lineHeight: 19 },
   input: { marginBottom: 10 },
   infoBox: { borderRadius: 10, padding: 12, marginBottom: 10 },
+  infoText: { fontWeight: '600', lineHeight: 19 },
   btn: { marginTop: 8, borderRadius: 10 },
 });

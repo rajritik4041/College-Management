@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Dialog, HelperText, Portal, Searchbar, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Card, Chip, Dialog, HelperText, Portal, Searchbar, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
 import { OptionSelector } from '../../components/OptionSelector';
-import { ResponsiveContainer } from '../../components/ResponsiveLayout';
+import { ResponsiveContainer, SwitchRow, useScrollBottomPadding } from '../../components/ResponsiveLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { helpdeskApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 import type { SupportTicketItem } from '../../types';
 
 export const StaffHelpdeskScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -67,19 +68,19 @@ export const StaffHelpdeskScreen: React.FC<{ navigation: any }> = ({ navigation 
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader
         title="Student Helpdesk Queue"
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
       />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPadding }}>
         <ResponsiveContainer size="wide">
           <Searchbar
             placeholder="Search Ticket ID, enrollment, student name..."
             value={search}
             onChangeText={setSearch}
             onSubmitEditing={load}
-            style={{ marginBottom: 8 }}
+            style={styles.searchBar}
           />
           <View style={styles.chipRow}>
             {['', 'Pending', 'Under Review', 'Approved', 'Rejected', 'Resolved'].map(st => (
@@ -89,41 +90,41 @@ export const StaffHelpdeskScreen: React.FC<{ navigation: any }> = ({ navigation 
             ))}
           </View>
           {err ? <HelperText type="error">{err}</HelperText> : null}
-          {msg ? <Text style={{ color: PALETTE.success, fontWeight: '600', marginBottom: 8 }}>{msg}</Text> : null}
+          {msg ? <Text style={[styles.successMsg, { color: colors.success }]}>{msg}</Text> : null}
 
           {tickets.length === 0 ? (
             <EmptyState icon="lifebuoy" title="No Support Tickets Found" description="Student requests within your scope will appear here." />
           ) : (
             tickets.map(t => (
-              <Card key={t.id} style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-                <Card.Content style={{ gap: 6 }}>
+              <Card key={t.id} style={[styles.card, CARD_SHADOW, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Card.Content style={styles.cardBody}>
                   <View style={styles.row}>
-                    <View style={{ flex: 1 }}>
-                      <Text variant="titleSmall" style={{ fontWeight: '700', color: PALETTE.primary }}>
+                    <View style={styles.titleWrap}>
+                      <Text variant="titleSmall" style={[styles.ticketTitle, { color: colors.primary }]}>
                         {t.ticket_id} • {t.category}
                       </Text>
-                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
                         {t.student_name} ({t.enrollment_number}) • {t.department_code} • Authority: {t.assigned_authority.toUpperCase()}
                       </Text>
                     </View>
                     <StatusBadge status={t.status.toLowerCase().replace(/\s+/g, '_')} />
                   </View>
-                  <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{t.subject}</Text>
-                  <Text variant="bodySmall">{t.description}</Text>
+                  <Text variant="bodyMedium" style={[styles.subject, { color: colors.textMain }]}>{t.subject}</Text>
+                  <Text variant="bodySmall" style={{ color: colors.textMain }}>{t.description}</Text>
                   {t.requested_value ? (
-                    <Text variant="labelSmall" style={{ color: PALETTE.accent }}>
+                    <Text variant="labelSmall" style={{ color: colors.accent }}>
                       Requested Change Value: {t.requested_value}
                     </Text>
                   ) : null}
                   {t.response_text ? (
-                    <Text variant="labelSmall" style={{ color: PALETTE.success }}>
+                    <Text variant="labelSmall" style={{ color: colors.success }}>
                       Latest Response: {t.response_text}
                     </Text>
                   ) : null}
                   <Button
                     mode="contained-tonal"
                     compact
-                    style={{ alignSelf: 'flex-start', marginTop: 4 }}
+                    style={styles.reviewBtn}
                     onPress={() => {
                       setReviewing(t);
                       setNewStatus('Approved');
@@ -140,9 +141,9 @@ export const StaffHelpdeskScreen: React.FC<{ navigation: any }> = ({ navigation 
       </ScrollView>
 
       <Portal>
-        <Dialog visible={Boolean(reviewing)} onDismiss={() => setReviewing(null)} style={{ maxWidth: 500, alignSelf: 'center', width: '92%' }}>
-          <Dialog.Title>Review Ticket {reviewing?.ticket_id}</Dialog.Title>
-          <Dialog.Content style={{ gap: 10 }}>
+        <Dialog visible={Boolean(reviewing)} onDismiss={() => setReviewing(null)} style={styles.dialog}>
+          <Dialog.Title style={{ color: colors.primary, fontWeight: '700' }}>Review Ticket {reviewing?.ticket_id}</Dialog.Title>
+          <Dialog.Content style={styles.dialogBody}>
             <OptionSelector
               label="Decision Status"
               value={newStatus}
@@ -155,12 +156,11 @@ export const StaffHelpdeskScreen: React.FC<{ navigation: any }> = ({ navigation 
               onSelect={setNewStatus}
             />
             {reviewing?.requested_value ? (
-              <View style={styles.applyRow}>
-                <Text variant="bodySmall" style={{ flex: 1 }}>
-                  Apply change &quot;{reviewing.requested_value}&quot; to verified record?
-                </Text>
-                <Switch value={applyChange} onValueChange={setApplyChange} />
-              </View>
+              <SwitchRow
+                label={`Apply change "${reviewing.requested_value}" to verified record?`}
+                value={applyChange}
+                onValueChange={setApplyChange}
+              />
             ) : null}
             <TextInput
               mode="outlined"
@@ -172,7 +172,7 @@ export const StaffHelpdeskScreen: React.FC<{ navigation: any }> = ({ navigation 
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setReviewing(null)}>Cancel</Button>
-            <Button mode="contained" buttonColor={PALETTE.primary} loading={saving} onPress={submitReview}>
+            <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={saving} onPress={submitReview}>
               Submit Decision
             </Button>
           </Dialog.Actions>
@@ -184,8 +184,16 @@ export const StaffHelpdeskScreen: React.FC<{ navigation: any }> = ({ navigation 
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  searchBar: { marginBottom: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  card: { borderRadius: 12, borderWidth: 1, borderColor: PALETTE.border, marginBottom: 10 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-  applyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  successMsg: { fontWeight: '600', marginBottom: 8 },
+  card: { borderRadius: RADII.md, borderWidth: 1, marginBottom: 10 },
+  cardBody: { gap: 6 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+  titleWrap: { flex: 1, minWidth: 180 },
+  ticketTitle: { fontWeight: '700' },
+  subject: { fontWeight: '600' },
+  reviewBtn: { alignSelf: 'flex-start', marginTop: 4 },
+  dialog: { maxWidth: 500, alignSelf: 'center', width: '92%' },
+  dialogBody: { gap: 10 },
 });

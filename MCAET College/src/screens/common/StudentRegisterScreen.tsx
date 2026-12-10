@@ -1,20 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { Button, HelperText } from 'react-native-paper';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Button, HelperText, useTheme } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { FormInput } from '../../components/FormInput';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { authApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import { studentRegisterSchema } from '../../validation/schemas';
 
 export const StudentRegisterScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const catalog = useAuthStore(s => s.catalog);
   const loadCatalog = useAuthStore(s => s.loadCatalog);
   const [serverError, setServerError] = useState('');
@@ -78,14 +84,16 @@ export const StudentRegisterScreen: React.FC<{ navigation: any }> = ({ navigatio
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader title="Student Registration" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="medium">
           <FormSectionCard
             title="Create Student Account"
             subtitle="After email verification, your registration enters PENDING_ADMIN_APPROVAL until verified by Admin or your assigned Faculty advisor.">
-            <ResponsiveGrid>
+            <ResponsiveGrid minItemWidth={235}>
               <FormInput control={control} name="full_name" label="Full Name" />
               <FormInput control={control} name="email" label="Email Address" keyboardType="email-address" autoCapitalize="none" />
               <FormInput control={control} name="enrollment_number" label="Enrollment Number" autoCapitalize="characters" />
@@ -131,12 +139,13 @@ export const StudentRegisterScreen: React.FC<{ navigation: any }> = ({ navigatio
 
             <Button
               mode="contained"
-              buttonColor={PALETTE.primary}
+              buttonColor={colors.primary}
+              textColor="#FFFFFF"
               loading={isSubmitting}
               disabled={isSubmitting}
               onPress={() => handleSubmit(onSubmit)()}
               style={styles.btn}>
-              Register & Send Verification OTP
+              Register &amp; Send Verification OTP
             </Button>
           </FormSectionCard>
         </ResponsiveContainer>
@@ -147,9 +156,5 @@ export const StudentRegisterScreen: React.FC<{ navigation: any }> = ({ navigatio
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
-  card: { borderRadius: 14 },
-  row: { flexDirection: 'row', gap: 10 },
-  half: { flex: 1 },
-  btn: { marginTop: 8, borderRadius: 10, paddingVertical: 4 },
+  btn: { marginTop: 10, borderRadius: 10, paddingVertical: 3 },
 });

@@ -1,25 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Searchbar, Text, useTheme } from 'react-native-paper';
+import { Button, Card, Chip, HelperText, Searchbar, Text } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
-import { ResponsiveContainer } from '../../components/ResponsiveLayout';
+import { ResponsiveContainer, useScrollBottomPadding } from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { StatusBadge } from '../../components/StatusBadge';
 import { professorApi } from '../../services/api';
-import { PALETTE } from '../../theme/theme';
+import { normalizeApiError } from '../../services/apiClient';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 import type { StudentRecord } from '../../types';
 
 export const ProfessorStudentListScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [approvalFilter, setApprovalFilter] = useState<string>('');
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
+    setErr('');
     try {
       const res = await professorApi.listStudents({
         search: search.trim() || undefined,
@@ -29,6 +33,8 @@ export const ProfessorStudentListScreen: React.FC<{ navigation: any }> = ({ navi
         page_size: 50,
       });
       setStudents(res.items || []);
+    } catch (e) {
+      setErr(normalizeApiError(e).message);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -42,20 +48,25 @@ export const ProfessorStudentListScreen: React.FC<{ navigation: any }> = ({ navi
   }, [navigation, load]);
 
   const handleQuickApproveReg = async (studentId: string) => {
-    await professorApi.decideStudentRegistration(studentId, 'approved', 'Approved by assigned faculty');
-    load();
+    setErr('');
+    try {
+      await professorApi.decideStudentRegistration(studentId, 'approved', 'Approved by assigned faculty');
+      await load();
+    } catch (e) {
+      setErr(normalizeApiError(e).message);
+    }
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader title="Assigned Students" onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
-      <ResponsiveContainer size="wide" style={{ paddingBottom: 4 }}>
+      <ResponsiveContainer size="wide" style={styles.headerBlock}>
         <Searchbar
           placeholder="Search name or enrollment..."
           value={search}
           onChangeText={setSearch}
           onSubmitEditing={load}
-          style={{ marginBottom: 8 }}
+          style={styles.search}
         />
         <View style={styles.chipRow}>
           {[
@@ -76,6 +87,7 @@ export const ProfessorStudentListScreen: React.FC<{ navigation: any }> = ({ navi
             </Chip>
           ))}
         </View>
+        {err ? <HelperText type="error">{err}</HelperText> : null}
       </ResponsiveContainer>
 
       {loading ? (
@@ -87,7 +99,7 @@ export const ProfessorStudentListScreen: React.FC<{ navigation: any }> = ({ navi
         <FlatList
           data={students}
           keyExtractor={s => s.id}
-          contentContainerStyle={{ paddingBottom: 32 }}
+          contentContainerStyle={{ paddingBottom: bottomPadding }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
           ListEmptyComponent={
             <ResponsiveContainer size="wide">
@@ -99,36 +111,37 @@ export const ProfessorStudentListScreen: React.FC<{ navigation: any }> = ({ navi
             </ResponsiveContainer>
           }
           renderItem={({ item }) => (
-            <ResponsiveContainer size="wide" style={{ paddingVertical: 4 }}>
+            <ResponsiveContainer size="wide" style={styles.itemWrap}>
               <Card
-                style={[styles.card, { backgroundColor: theme.colors.surface }]}
+                style={[styles.card, CARD_SHADOW, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => navigation.navigate('ProfessorStudentDetail', { studentId: item.id })}>
-                <Card.Content>
+                <Card.Content style={styles.cardBody}>
                   <View style={styles.row}>
-                    <View style={{ flex: 1 }}>
-                      <Text variant="titleMedium" style={{ fontWeight: '700' }}>
+                    <View style={styles.infoWrap}>
+                      <Text variant="titleMedium" style={[styles.name, { color: colors.textMain }]}>
                         {item.full_name}
                       </Text>
-                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
                         {item.enrollment_number} • {item.department_code} • {item.programme_code}
                       </Text>
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      <Text variant="labelSmall" style={{ color: colors.textSecondary }}>
                         Year {item.current_academic_year} • Sem {item.current_semester} • Sec {item.section_name}
                       </Text>
                     </View>
-                    <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <View style={styles.badgeWrap}>
                       <StatusBadge status={item.application_status} />
                       {item.approval_status && item.approval_status !== 'APPROVED' ? (
                         <StatusBadge status={item.approval_status} />
                       ) : null}
                     </View>
                   </View>
-                  {item.approval_status === 'PENDING_ADMIN_APPROVAL' && (
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  {item.approval_status === 'PENDING_ADMIN_APPROVAL' ? (
+                    <View style={styles.actionRow}>
                       <Button
                         compact
                         mode="contained"
-                        buttonColor={PALETTE.success}
+                        buttonColor={colors.success}
+                        textColor="#FFFFFF"
                         onPress={() => handleQuickApproveReg(item.id)}>
                         Approve Registration
                       </Button>
@@ -139,7 +152,7 @@ export const ProfessorStudentListScreen: React.FC<{ navigation: any }> = ({ navi
                         Review &amp; Decide
                       </Button>
                     </View>
-                  )}
+                  ) : null}
                 </Card.Content>
               </Card>
             </ResponsiveContainer>
@@ -152,7 +165,15 @@ export const ProfessorStudentListScreen: React.FC<{ navigation: any }> = ({ navi
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  headerBlock: { paddingBottom: 4 },
+  search: { marginBottom: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  card: { borderRadius: 12, borderWidth: 1, borderColor: PALETTE.border },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  itemWrap: { paddingVertical: 4 },
+  card: { borderRadius: RADII.md, borderWidth: 1 },
+  cardBody: { gap: 8 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+  infoWrap: { flex: 1, minWidth: 180 },
+  name: { fontWeight: '700' },
+  badgeWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
 });

@@ -1,21 +1,23 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Card, HelperText, Text, TextInput } from 'react-native-paper';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Button, Card, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { FormInput } from '../../components/FormInput';
-import { ResponsiveContainer } from '../../components/ResponsiveLayout';
+import { ResponsiveContainer, ResponsiveTabBar, useScrollBottomPadding } from '../../components/ResponsiveLayout';
 import { authApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
-import { PALETTE } from '../../theme/theme';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 import { loginSchema } from '../../validation/schemas';
 
 export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const setSession = useAuthStore(s => s.setSession);
   const [secure, setSecure] = useState(true);
+  const [roleHint, setRoleHint] = useState<'student' | 'professor' | 'admin'>('student');
   const [serverError, setServerError] = useState('');
   const [errorCode, setErrorCode] = useState('');
   const [lastEmail, setLastEmail] = useState('');
@@ -46,18 +48,36 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     }
   };
 
+  const isPendingCode = errorCode === 'APPROVAL_PENDING' || errorCode === 'PENDING_ADMIN_APPROVAL';
+
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title="Portal Sign In" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppHeader title="Portal Sign In" onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="narrow">
-          <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-            <Card.Content>
-              <Text variant="titleLarge" style={{ fontWeight: '700', color: PALETTE.primary }}>
+          <Card style={[styles.card, CARD_SHADOW, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Card.Content style={styles.cardContent}>
+              <Text variant="titleLarge" style={[styles.heading, { color: colors.primary }]}>
                 Welcome Back
               </Text>
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4, marginBottom: 16 }}>
-                Sign in with your registered Student, Faculty, or Administrator credentials. Verified student and faculty accounts require institutional approval before login.
+              <ResponsiveTabBar
+                value={roleHint}
+                onValueChange={v => setRoleHint(v as 'student' | 'professor' | 'admin')}
+                options={[
+                  { value: 'student', label: 'Student' },
+                  { value: 'professor', label: 'Faculty' },
+                  { value: 'admin', label: 'Admin' },
+                ]}
+                style={styles.tabBar}
+              />
+              <Text variant="bodySmall" style={[styles.roleHint, { color: colors.textSecondary }]}>
+                {roleHint === 'admin'
+                  ? 'Administrator Sign In: Enter your configured Institutional Admin email and password below to open the Admin Control Center.'
+                  : roleHint === 'professor'
+                  ? 'Faculty Sign In: Enter your verified Official Email and password (requires Admin approval before first sign-in).'
+                  : 'Student Sign In: Enter your registered email and password. Verified accounts require Faculty or Admin approval.'}
               </Text>
 
               <FormInput
@@ -81,8 +101,15 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
               />
 
               {serverError ? (
-                <View style={[styles.alertBox, { backgroundColor: errorCode === 'APPROVAL_PENDING' ? PALETTE.warningSoft : PALETTE.errorSoft }]}>
-                  <HelperText type="error" visible style={{ color: errorCode === 'APPROVAL_PENDING' ? PALETTE.warning : PALETTE.error }}>
+                <View
+                  style={[
+                    styles.alertBox,
+                    { backgroundColor: isPendingCode ? colors.warningSoft : colors.errorSoft },
+                  ]}>
+                  <HelperText
+                    type="error"
+                    visible
+                    style={{ color: isPendingCode ? colors.warning : colors.error }}>
                     {serverError}
                   </HelperText>
                   {errorCode === 'ACCOUNT_REJECTED' ? (
@@ -90,7 +117,7 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
                       mode="outlined"
                       compact
                       onPress={() => navigation.navigate('ProfessorRegister', { mode: 'resubmit', email: lastEmail })}
-                      style={{ marginTop: 4, alignSelf: 'flex-start' }}>
+                      style={styles.resubmitBtn}>
                       Resubmit Rejected Faculty Registration
                     </Button>
                   ) : null}
@@ -99,7 +126,8 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
               <Button
                 mode="contained"
-                buttonColor={PALETTE.primary}
+                buttonColor={colors.primary}
+                textColor="#FFFFFF"
                 loading={isSubmitting}
                 disabled={isSubmitting}
                 onPress={() => handleSubmit(onSubmit)()}
@@ -118,9 +146,9 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
             </Card.Content>
           </Card>
 
-          <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+          <Card style={[styles.card, CARD_SHADOW, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Card.Content style={styles.regLinks}>
-              <Text variant="labelLarge" style={{ color: theme.colors.onSurface }}>
+              <Text variant="labelLarge" style={{ color: colors.textMain }}>
                 Don&apos;t have an account?
               </Text>
               <Button mode="outlined" onPress={() => navigation.navigate('StudentRegister')}>
@@ -139,10 +167,14 @@ export const LoginScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingBottom: 32 },
-  card: { borderRadius: 14, marginBottom: 14, borderWidth: 1, borderColor: PALETTE.border },
+  card: { borderRadius: RADII.lg, marginBottom: 14, borderWidth: 1 },
+  cardContent: { gap: 4 },
+  heading: { fontWeight: '700' },
+  tabBar: { marginTop: 10, marginBottom: 8 },
+  roleHint: { marginBottom: 12, lineHeight: 19 },
   alertBox: { borderRadius: 10, padding: 8, marginBottom: 8 },
-  submitBtn: { marginTop: 8, borderRadius: 10, paddingVertical: 4 },
-  linkRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  resubmitBtn: { marginTop: 4, alignSelf: 'flex-start' },
+  submitBtn: { marginTop: 8, borderRadius: 10, paddingVertical: 3 },
+  linkRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   regLinks: { gap: 10 },
 });

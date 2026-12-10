@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Linking, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button, Card, Text, useTheme } from 'react-native-paper';
+import { Button, Card, Text } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
-import { ResponsiveContainer } from '../../components/ResponsiveLayout';
+import { ResponsiveContainer, useScrollBottomPadding } from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { StatusBadge } from '../../components/StatusBadge';
 import { documentApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 import type { AcademicDocument } from '../../types';
 
 export const DocumentsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [docs, setDocs] = useState<AcademicDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -47,7 +48,7 @@ export const DocumentsScreen: React.FC<{ navigation: any }> = ({ navigation }) =
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader
         title="Academic Document Vault"
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
@@ -63,19 +64,20 @@ export const DocumentsScreen: React.FC<{ navigation: any }> = ({ navigation }) =
         <FlatList
           data={docs}
           keyExtractor={d => d.id}
-          contentContainerStyle={styles.pad}
+          contentContainerStyle={{ paddingBottom: bottomPadding }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
           ListHeaderComponent={
-            <ResponsiveContainer size="medium" style={{ paddingVertical: 4 }}>
+            <ResponsiveContainer size="medium" style={styles.headerBlock}>
               <Button
                 mode="contained"
                 icon="cloud-upload-outline"
-                buttonColor={PALETTE.primary}
+                buttonColor={colors.primary}
+                textColor="#FFFFFF"
                 onPress={() => navigation.navigate('UploadDocument', {})}
-                style={{ marginBottom: 14, borderRadius: 10 }}>
+                style={styles.uploadBtn}>
                 Upload New Document
               </Button>
-              {error ? <Text style={{ color: PALETTE.error, marginBottom: 8 }}>{error}</Text> : null}
+              {error ? <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text> : null}
             </ResponsiveContainer>
           }
           ListEmptyComponent={
@@ -90,38 +92,38 @@ export const DocumentsScreen: React.FC<{ navigation: any }> = ({ navigation }) =
             </ResponsiveContainer>
           }
           renderItem={({ item }) => (
-            <ResponsiveContainer size="medium" style={{ paddingVertical: 4 }}>
-              <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-                <Card.Content>
+            <ResponsiveContainer size="medium" style={styles.itemWrap}>
+              <Card style={[styles.card, CARD_SHADOW, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Card.Content style={styles.cardBody}>
                   <View style={styles.row}>
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <Text variant="titleSmall" style={{ fontWeight: '700' }}>
+                    <View style={styles.titleWrap}>
+                      <Text variant="titleSmall" style={[styles.docTitle, { color: colors.textMain }]}>
                         {item.document_title || item.document_type.replace(/_/g, ' ').toUpperCase()}
                       </Text>
                       {item.document_category ? (
-                        <Text variant="labelSmall" style={{ color: PALETTE.accent, marginTop: 2 }}>
+                        <Text variant="labelSmall" style={{ color: colors.accent, marginTop: 2 }}>
                           Category: {item.document_category}
                         </Text>
                       ) : null}
                     </View>
                     <StatusBadge status={item.verification_status} />
                   </View>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
+                  <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
                     Type: {item.document_type.replace(/_/g, ' ')} • {item.original_filename} •{' '}
                     {(item.file_size_bytes / 1024).toFixed(1)} KB
                   </Text>
                   {item.upload_date ? (
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
+                    <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
                       Document Date: {item.upload_date}
                     </Text>
                   ) : null}
                   {item.document_description ? (
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurface, marginTop: 4 }}>
+                    <Text variant="bodySmall" style={{ color: colors.textMain }}>
                       {item.document_description}
                     </Text>
                   ) : null}
                   {item.verification_remarks ? (
-                    <Text variant="bodySmall" style={{ color: PALETTE.warning, marginTop: 4 }}>
+                    <Text variant="bodySmall" style={{ color: colors.warning }}>
                       Remarks: {item.verification_remarks}
                     </Text>
                   ) : null}
@@ -156,8 +158,14 @@ export const DocumentsScreen: React.FC<{ navigation: any }> = ({ navigation }) =
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  pad: { paddingBottom: 32 },
-  card: { borderRadius: 14, borderWidth: 1, borderColor: PALETTE.border },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+  headerBlock: { paddingVertical: 4 },
+  uploadBtn: { marginBottom: 10, borderRadius: 10 },
+  errorText: { marginBottom: 8 },
+  itemWrap: { paddingVertical: 4 },
+  card: { borderRadius: RADII.lg, borderWidth: 1 },
+  cardBody: { gap: 4 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+  titleWrap: { flex: 1, minWidth: 180 },
+  docTitle: { fontWeight: '700' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8 },
 });

@@ -1,19 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Linking, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Dialog, Divider, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Card, Chip, Dialog, Divider, HelperText, Portal, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
-import { ConfirmDialog, FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  ConfirmDialog,
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { StatusBadge } from '../../components/StatusBadge';
 import { academicApi, documentApi, erpReportsApi, studentApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 import type { SemesterHistoryItem, SemesterResult, StudentRecord } from '../../types';
 import { triggerBinaryFileDownload } from '../../utils/downloadHelper';
 
 export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [student, setStudent] = useState<StudentRecord | null>(null);
   const [semesters, setSemesters] = useState<SemesterResult[]>([]);
   const [history, setHistory] = useState<SemesterHistoryItem[]>([]);
@@ -22,7 +29,6 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
   const [err, setErr] = useState('');
   const [actionMsg, setActionMsg] = useState('');
 
-  // Advance / Edit semester state
   const [confirmAdvanceOpen, setConfirmAdvanceOpen] = useState(false);
   const [advancing, setAdvancing] = useState(false);
 
@@ -105,7 +111,7 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
   const isPhd = student?.programme_level === 'PHD';
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader
         title={isPhd ? 'PhD Research Profile' : 'Semester Academics'}
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
@@ -121,13 +127,13 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
           <FormSectionCard
             title="Doctoral Research Academic Record"
             subtitle="PhD scholars follow research milestones rather than semester grade cards.">
-            <View style={{ gap: 8 }}>
-              <Text variant="bodyMedium">Topic: {student?.phd_profile?.research_topic || 'Not set'}</Text>
-              <Text variant="bodyMedium">Registration No: {student?.phd_profile?.research_registration_number || 'Pending'}</Text>
-              <Text variant="bodyMedium">Supervisor: {student?.phd_profile?.supervisor_name || 'Pending'}</Text>
-              <Text variant="bodyMedium">Comprehensive Exam: {student?.phd_profile?.comprehensive_exam_status || 'Pending'}</Text>
-              <Text variant="bodyMedium">Thesis Status: {student?.phd_profile?.thesis_submission_status || 'Not Submitted'}</Text>
-              <Button mode="contained" buttonColor={PALETTE.primary} onPress={() => navigation.navigate('StudentWizard', { initialStep: 4 })}>
+            <View style={styles.phdBody}>
+              <Text variant="bodyMedium" style={{ color: colors.textMain }}>Topic: {student?.phd_profile?.research_topic || 'Not set'}</Text>
+              <Text variant="bodyMedium" style={{ color: colors.textMain }}>Registration No: {student?.phd_profile?.research_registration_number || 'Pending'}</Text>
+              <Text variant="bodyMedium" style={{ color: colors.textMain }}>Supervisor: {student?.phd_profile?.supervisor_name || 'Pending'}</Text>
+              <Text variant="bodyMedium" style={{ color: colors.textMain }}>Comprehensive Exam: {student?.phd_profile?.comprehensive_exam_status || 'Pending'}</Text>
+              <Text variant="bodyMedium" style={{ color: colors.textMain }}>Thesis Status: {student?.phd_profile?.thesis_submission_status || 'Not Submitted'}</Text>
+              <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" onPress={() => navigation.navigate('StudentWizard', { initialStep: 4 })}>
                 Update PhD Research Profile
               </Button>
             </View>
@@ -137,10 +143,10 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
         <FlatList
           data={semesters}
           keyExtractor={s => s.id}
-          contentContainerStyle={{ paddingBottom: 32 }}
+          contentContainerStyle={{ paddingBottom: bottomPadding }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
           ListHeaderComponent={
-            <ResponsiveContainer size="medium" style={{ paddingBottom: 4 }}>
+            <ResponsiveContainer size="medium" style={styles.headerBlock}>
               <FormSectionCard
                 title={`Current Academic Status: Semester ${student?.current_semester ?? '-'}`}
                 subtitle={`${student?.programme_code || ''} • Academic Year ${student?.current_academic_year || '-'} • Session ${student?.academic_session || '-'}`}
@@ -149,11 +155,12 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
                     Sem {student?.current_semester ?? '-'}
                   </Chip>
                 }>
-                <ResponsiveGrid columns={3}>
+                <ResponsiveGrid columns={3} minItemWidth={210}>
                   <Button
                     mode="contained"
                     icon="plus"
-                    buttonColor={PALETTE.primary}
+                    buttonColor={colors.primary}
+                    textColor="#FFFFFF"
                     onPress={() =>
                       navigation.navigate('AddSemesterResult', {
                         defaultSemester: student?.current_semester || 1,
@@ -182,7 +189,7 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
                 <Button
                   mode="outlined"
                   icon="file-pdf-box"
-                  style={{ marginTop: 10 }}
+                  style={styles.pdfBtn}
                   onPress={async () => {
                     setErr('');
                     setActionMsg('');
@@ -199,7 +206,7 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
                   Download Consolidated Academic Report (PDF)
                 </Button>
                 {err ? <HelperText type="error">{err}</HelperText> : null}
-                {actionMsg ? <Text style={{ color: PALETTE.success, marginTop: 8, fontWeight: '600' }}>{actionMsg}</Text> : null}
+                {actionMsg ? <Text style={[styles.successMsg, { color: colors.success }]}>{actionMsg}</Text> : null}
               </FormSectionCard>
             </ResponsiveContainer>
           }
@@ -219,26 +226,26 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
             </ResponsiveContainer>
           }
           renderItem={({ item }) => (
-            <ResponsiveContainer size="medium" style={{ paddingVertical: 4 }}>
-              <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+            <ResponsiveContainer size="medium" style={styles.itemWrap}>
+              <Card style={[styles.card, CARD_SHADOW, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Card.Content>
                   <View style={styles.row}>
-                    <Text variant="titleMedium" style={{ fontWeight: '700' }}>
+                    <Text variant="titleMedium" style={[styles.semTitle, { color: colors.textMain }]}>
                       Semester {item.semester_number} ({item.examination_type})
                     </Text>
                     <StatusBadge status={item.verification_status} />
                   </View>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
+                  <Text variant="bodySmall" style={{ color: colors.textSecondary, marginTop: 4 }}>
                     Session: {item.academic_session} • SGPA: {item.sgpa} • CGPA: {item.cgpa} • Result: {item.result_status}
                   </Text>
                   {item.is_locked && (
-                    <Text variant="labelSmall" style={{ color: PALETTE.success, marginTop: 4 }}>
+                    <Text variant="labelSmall" style={{ color: colors.success, marginTop: 4 }}>
                       Verified &amp; Locked (Use Correction Request to modify)
                     </Text>
                   )}
-                  <Divider style={{ marginVertical: 8 }} />
+                  <Divider style={styles.divider} />
                   {item.subjects.map((sub, i) => (
-                    <Text key={i} variant="bodySmall">
+                    <Text key={i} variant="bodySmall" style={{ color: colors.textMain }}>
                       • {sub.subject_code}: {sub.subject_name} — {sub.obtained_marks}/{sub.max_marks} ({sub.grade})
                     </Text>
                   ))}
@@ -247,13 +254,13 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
                       compact
                       mode="outlined"
                       icon="file-pdf-box"
-                      style={{ marginTop: 10, alignSelf: 'flex-start' }}
+                      style={styles.marksheetBtn}
                       onPress={() => openMarksheet(item.marksheet_doc_id)}>
                       View Semester {item.semester_number} Marksheet
                     </Button>
                   ) : null}
                   {item.remarks ? (
-                    <Text variant="bodySmall" style={{ color: PALETTE.warning, marginTop: 6 }}>
+                    <Text variant="bodySmall" style={{ color: colors.warning, marginTop: 6 }}>
                       Remarks: {item.remarks}
                     </Text>
                   ) : null}
@@ -268,11 +275,11 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
                   title="Semester Progression History"
                   subtitle="Audit trail of semester transitions (previous semester records remain intact).">
                   {history.map((h, i) => (
-                    <View key={h.id || i} style={{ marginBottom: 8 }}>
-                      <Text variant="bodySmall" style={{ fontWeight: '700', color: PALETTE.primary }}>
+                    <View key={h.id || i} style={styles.histItem}>
+                      <Text variant="bodySmall" style={[styles.histTitle, { color: colors.primary }]}>
                         Sem {h.from_semester} → Sem {h.to_semester} ({h.action.replace(/_/g, ' ')})
                       </Text>
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      <Text variant="labelSmall" style={{ color: colors.textSecondary }}>
                         Session: {h.academic_session || '-'} {h.remarks ? `• ${h.remarks}` : ''}
                       </Text>
                     </View>
@@ -295,10 +302,10 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
       />
 
       <Portal>
-        <Dialog visible={editModalOpen} onDismiss={() => setEditModalOpen(false)} style={{ maxWidth: 480, alignSelf: 'center', width: '92%' }}>
-          <Dialog.Title>Edit Current Semester</Dialog.Title>
-          <Dialog.Content style={{ gap: 10 }}>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+        <Dialog visible={editModalOpen} onDismiss={() => setEditModalOpen(false)} style={styles.dialog}>
+          <Dialog.Title style={{ color: colors.primary, fontWeight: '700' }}>Edit Current Semester</Dialog.Title>
+          <Dialog.Content style={styles.dialogBody}>
+            <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
               Adjust your semester (±1 from current semester; arbitrary jumps are blocked for academic integrity).
             </Text>
             <TextInput
@@ -323,7 +330,7 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setEditModalOpen(false)}>Cancel</Button>
-            <Button mode="contained" buttonColor={PALETTE.primary} loading={savingEdit} onPress={handleSaveEditSemester}>
+            <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={savingEdit} onPress={handleSaveEditSemester}>
               Save Semester
             </Button>
           </Dialog.Actions>
@@ -335,6 +342,18 @@ export const SemesterResultsScreen: React.FC<{ navigation: any }> = ({ navigatio
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  card: { borderRadius: 14, borderWidth: 1, borderColor: PALETTE.border },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  phdBody: { gap: 8 },
+  headerBlock: { paddingBottom: 4 },
+  pdfBtn: { marginTop: 10 },
+  successMsg: { marginTop: 8, fontWeight: '600' },
+  itemWrap: { paddingVertical: 4 },
+  card: { borderRadius: RADII.lg, borderWidth: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  semTitle: { fontWeight: '700', flex: 1, minWidth: 150 },
+  divider: { marginVertical: 8 },
+  marksheetBtn: { marginTop: 10, alignSelf: 'flex-start' },
+  histItem: { marginBottom: 8 },
+  histTitle: { fontWeight: '700' },
+  dialog: { maxWidth: 480, alignSelf: 'center', width: '92%' },
+  dialogBody: { gap: 10 },
 });

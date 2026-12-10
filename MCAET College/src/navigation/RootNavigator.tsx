@@ -1,15 +1,18 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { ErpSidebarShell } from '../components/ErpSidebar';
+import { useLayoutContext } from '../context/LayoutContext';
 import { useAuthStore } from '../store/authStore';
-import { PALETTE } from '../theme/theme';
+import { useAppColors } from '../theme/theme';
 
 // Common screens
 import { AccountStatusScreen } from '../screens/common/AccountStatusScreen';
 import { EmailVerificationScreen } from '../screens/common/EmailVerificationScreen';
+import { FeedbackGrievanceScreen } from '../screens/common/FeedbackGrievanceScreen';
 import { ForgotPasswordScreen } from '../screens/common/ForgotPasswordScreen';
 import { LoginScreen } from '../screens/common/LoginScreen';
 import { NotificationsScreen } from '../screens/common/NotificationsScreen';
@@ -20,7 +23,6 @@ import { SplashScreen } from '../screens/common/SplashScreen';
 import { StaffHelpdeskScreen } from '../screens/common/StaffHelpdeskScreen';
 import { StaffNoticesScreen } from '../screens/common/StaffNoticesScreen';
 import { StudentRegisterScreen } from '../screens/common/StudentRegisterScreen';
-import { FeedbackGrievanceScreen } from '../screens/common/FeedbackGrievanceScreen';
 
 // Student screens
 import { AddSemesterResultScreen } from '../screens/student/AddSemesterResultScreen';
@@ -79,96 +81,138 @@ import { AdminSystemBackupScreen } from '../screens/admin/AdminSystemBackupScree
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
-const tabBarOptions = {
-  tabBarActiveTintColor: PALETTE.primary,
-  tabBarInactiveTintColor: PALETTE.textSecondary,
-  headerShown: false,
+const renderTabIcon =
+  (name: string) =>
+  ({ color, size }: { color: string; size: number }) =>
+    <Icon name={name} color={color} size={size} />;
+
+function useTabBarScreenOptions() {
+  const colors = useAppColors();
+  const insets = useSafeAreaInsets();
+  const { isSidebarPinned } = useLayoutContext();
+
+  return useMemo(
+    () => ({
+      tabBarActiveTintColor: colors.primary,
+      tabBarInactiveTintColor: colors.textSecondary,
+      headerShown: false,
+      tabBarHideOnKeyboard: true,
+      tabBarLabelStyle: {
+        fontSize: 11,
+        fontWeight: '600' as const,
+        lineHeight: 14,
+      },
+      tabBarItemStyle: {
+        paddingVertical: 4,
+      },
+      tabBarStyle: isSidebarPinned
+        ? { display: 'none' as const }
+        : {
+            backgroundColor: colors.card,
+            borderTopColor: colors.border,
+            borderTopWidth: 1,
+            height: 62 + insets.bottom,
+            paddingTop: 0,
+            paddingBottom: insets.bottom,
+          },
+    }),
+    [colors.card, colors.border, colors.primary, colors.textSecondary, insets.bottom, isSidebarPinned],
+  );
+}
+
+const StudentTabs = () => {
+  const screenOptions = useTabBarScreenOptions();
+  return (
+    <Tab.Navigator screenOptions={screenOptions}>
+      <Tab.Screen
+        name="DashboardTab"
+        component={StudentDashboardScreen}
+        options={{ title: 'Dashboard', tabBarIcon: renderTabIcon('view-dashboard') }}
+      />
+      <Tab.Screen
+        name="Semesters"
+        component={SemesterResultsScreen}
+        options={{ title: 'Academics', tabBarIcon: renderTabIcon('school') }}
+      />
+      <Tab.Screen
+        name="Documents"
+        component={DocumentsScreen}
+        options={{ title: 'Documents', tabBarIcon: renderTabIcon('folder-lock') }}
+      />
+      <Tab.Screen
+        name="ProfileTab"
+        component={StudentProfileScreen}
+        options={{ title: 'Profile', tabBarIcon: renderTabIcon('account') }}
+      />
+      <Tab.Screen
+        name="SettingsTab"
+        component={SettingsScreen}
+        options={{ title: 'Settings', tabBarIcon: renderTabIcon('cog') }}
+      />
+    </Tab.Navigator>
+  );
 };
 
-const StudentTabs = () => (
-  <Tab.Navigator screenOptions={tabBarOptions}>
-    <Tab.Screen
-      name="DashboardTab"
-      component={StudentDashboardScreen}
-      options={{ title: 'Dashboard', tabBarIcon: ({ color, size }) => <Icon name="view-dashboard" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="Semesters"
-      component={SemesterResultsScreen}
-      options={{ title: 'Academics', tabBarIcon: ({ color, size }) => <Icon name="school" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="Documents"
-      component={DocumentsScreen}
-      options={{ title: 'Documents', tabBarIcon: ({ color, size }) => <Icon name="folder-lock" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="ProfileTab"
-      component={StudentProfileScreen}
-      options={{ title: 'Profile', tabBarIcon: ({ color, size }) => <Icon name="account" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="SettingsTab"
-      component={SettingsScreen}
-      options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Icon name="cog" color={color} size={size} /> }}
-    />
-  </Tab.Navigator>
-);
+const ProfessorTabs = () => {
+  const screenOptions = useTabBarScreenOptions();
+  return (
+    <Tab.Navigator screenOptions={screenOptions}>
+      <Tab.Screen
+        name="ProfDashboardTab"
+        component={ProfessorDashboardScreen}
+        options={{ title: 'Dashboard', tabBarIcon: renderTabIcon('view-dashboard') }}
+      />
+      <Tab.Screen
+        name="AssignedStudents"
+        component={ProfessorStudentListScreen}
+        options={{ title: 'Students', tabBarIcon: renderTabIcon('account-group') }}
+      />
+      <Tab.Screen
+        name="AssignmentsTab"
+        component={ProfessorAssignmentsScreen}
+        options={{ title: 'Scopes', tabBarIcon: renderTabIcon('domain') }}
+      />
+      <Tab.Screen
+        name="ProfProfileTab"
+        component={ProfessorProfileScreen}
+        options={{ title: 'Profile', tabBarIcon: renderTabIcon('account-tie') }}
+      />
+      <Tab.Screen
+        name="SettingsTab"
+        component={SettingsScreen}
+        options={{ title: 'Settings', tabBarIcon: renderTabIcon('cog') }}
+      />
+    </Tab.Navigator>
+  );
+};
 
-const ProfessorTabs = () => (
-  <Tab.Navigator screenOptions={tabBarOptions}>
-    <Tab.Screen
-      name="ProfDashboardTab"
-      component={ProfessorDashboardScreen}
-      options={{ title: 'Dashboard', tabBarIcon: ({ color, size }) => <Icon name="view-dashboard" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="AssignedStudents"
-      component={ProfessorStudentListScreen}
-      options={{ title: 'Students', tabBarIcon: ({ color, size }) => <Icon name="account-group" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="AssignmentsTab"
-      component={ProfessorAssignmentsScreen}
-      options={{ title: 'Scopes', tabBarIcon: ({ color, size }) => <Icon name="domain" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="ProfProfileTab"
-      component={ProfessorProfileScreen}
-      options={{ title: 'Profile', tabBarIcon: ({ color, size }) => <Icon name="account-tie" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="SettingsTab"
-      component={SettingsScreen}
-      options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Icon name="cog" color={color} size={size} /> }}
-    />
-  </Tab.Navigator>
-);
-
-const AdminTabs = () => (
-  <Tab.Navigator screenOptions={tabBarOptions}>
-    <Tab.Screen
-      name="AdminDashboardTab"
-      component={AdminDashboardScreen}
-      options={{ title: 'Overview', tabBarIcon: ({ color, size }) => <Icon name="view-dashboard" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="AdminStudents"
-      component={AdminStudentManagementScreen}
-      options={{ title: 'Students', tabBarIcon: ({ color, size }) => <Icon name="account-group" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="AdminProfessors"
-      component={AdminProfessorManagementScreen}
-      options={{ title: 'Faculty', tabBarIcon: ({ color, size }) => <Icon name="account-tie" color={color} size={size} /> }}
-    />
-    <Tab.Screen
-      name="SettingsTab"
-      component={SettingsScreen}
-      options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Icon name="cog" color={color} size={size} /> }}
-    />
-  </Tab.Navigator>
-);
+const AdminTabs = () => {
+  const screenOptions = useTabBarScreenOptions();
+  return (
+    <Tab.Navigator screenOptions={screenOptions}>
+      <Tab.Screen
+        name="AdminDashboardTab"
+        component={AdminDashboardScreen}
+        options={{ title: 'Overview', tabBarIcon: renderTabIcon('view-dashboard') }}
+      />
+      <Tab.Screen
+        name="AdminStudents"
+        component={AdminStudentManagementScreen}
+        options={{ title: 'Students', tabBarIcon: renderTabIcon('account-group') }}
+      />
+      <Tab.Screen
+        name="AdminProfessors"
+        component={AdminProfessorManagementScreen}
+        options={{ title: 'Faculty', tabBarIcon: renderTabIcon('account-tie') }}
+      />
+      <Tab.Screen
+        name="SettingsTab"
+        component={SettingsScreen}
+        options={{ title: 'Settings', tabBarIcon: renderTabIcon('cog') }}
+      />
+    </Tab.Navigator>
+  );
+};
 
 export const RootNavigator: React.FC = () => {
   const { isHydrating, isAuthenticated, user } = useAuthStore();

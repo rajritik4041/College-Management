@@ -1,14 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, HelperText, SegmentedButtons, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveTabBar,
+  SubItemCard,
+  SwitchRow,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { documentApi, grievanceApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useT } from '../../store/i18nStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { GrievanceTicketItem } from '../../types';
 import { pickDocumentFile } from '../../utils/filePicker';
 
@@ -37,18 +45,17 @@ const PRIORITIES = [
 ];
 
 export const FeedbackGrievanceScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const { t, tErr } = useT();
   const [tab, setTab] = useState('grievance');
 
-  // Feedback form
   const [fbCat, setFbCat] = useState('Teaching');
   const [fbSubject, setFbSubject] = useState('');
   const [fbRating, setFbRating] = useState(5);
   const [fbComments, setFbComments] = useState('');
   const [fbAnon, setFbAnon] = useState(false);
 
-  // Grievance form
   const [grvCat, setGrvCat] = useState('Academic Issues');
   const [grvSubject, setGrvSubject] = useState('');
   const [grvDesc, setGrvDesc] = useState('');
@@ -58,7 +65,6 @@ export const FeedbackGrievanceScreen: React.FC<{ navigation: any }> = ({ navigat
   const [attachDocId, setAttachDocId] = useState('');
   const [attachDocName, setAttachDocName] = useState('');
 
-  // History / Tracking
   const [myTickets, setMyTickets] = useState<GrievanceTicketItem[]>([]);
   const [trackCode, setTrackCode] = useState('');
   const [trackedTicket, setTrackedTicket] = useState<GrievanceTicketItem | null>(null);
@@ -171,32 +177,35 @@ export const FeedbackGrievanceScreen: React.FC<{ navigation: any }> = ({ navigat
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title={t('grv.title')} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} rightActionIcon="refresh" onRightAction={loadMyTickets} />
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppHeader
+        title={t('grv.title')}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+        rightActionIcon="refresh"
+        onRightAction={loadMyTickets}
+      />
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadMyTickets(); }} />}
-      >
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadMyTickets(); }} />}>
         <ResponsiveContainer size="medium">
-          <SegmentedButtons
+          <ResponsiveTabBar
             value={tab}
             onValueChange={setTab}
-            buttons={[
+            options={[
               { value: 'grievance', label: 'Submit Grievance' },
               { value: 'feedback', label: 'Feedback' },
               { value: 'track', label: `Track (${myTickets.length})` },
             ]}
-            style={{ marginBottom: 14 }}
           />
 
           {err ? <HelperText type="error" visible>{err}</HelperText> : null}
-          {msg ? <HelperText type="info" visible style={{ color: PALETTE.success }}>{msg}</HelperText> : null}
+          {msg ? <HelperText type="info" visible style={{ color: colors.success }}>{msg}</HelperText> : null}
 
           {tab === 'feedback' ? (
             <FormSectionCard title={t('grv.feedbackTab')}>
               <OptionSelector label="Category" value={fbCat} options={FEEDBACK_CATEGORIES} onSelect={setFbCat} />
               <TextInput mode="outlined" label="Subject / Course / Facility" value={fbSubject} onChangeText={setFbSubject} style={styles.input} />
-              <Text style={{ fontWeight: '600', marginBottom: 6 }}>Rating (1 to 5)</Text>
+              <Text variant="labelLarge" style={[styles.ratingLabel, { color: colors.textMain }]}>Rating (1 to 5)</Text>
               <View style={styles.chipRow}>
                 {[1, 2, 3, 4, 5].map(star => (
                   <Chip key={star} selected={fbRating === star} onPress={() => setFbRating(star)}>
@@ -205,12 +214,13 @@ export const FeedbackGrievanceScreen: React.FC<{ navigation: any }> = ({ navigat
                 ))}
               </View>
               <TextInput mode="outlined" label="Detailed Feedback" value={fbComments} onChangeText={setFbComments} multiline numberOfLines={3} style={styles.input} />
-              <View style={styles.switchRow}>
-                <Text>{t('common.anonymous')}</Text>
-                <Switch value={fbAnon} onValueChange={setFbAnon} />
-              </View>
-              {fbAnon ? <Text style={styles.anonNote}>{t('grv.anonNotice')}</Text> : null}
-              <Button mode="contained" loading={submitting} disabled={submitting} onPress={submitFeedback}>
+              <SwitchRow label={t('common.anonymous')} value={fbAnon} onValueChange={setFbAnon} />
+              {fbAnon ? (
+                <Text style={[styles.anonNote, { color: colors.accent, backgroundColor: colors.infoSoft }]}>
+                  {t('grv.anonNotice')}
+                </Text>
+              ) : null}
+              <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={submitting} disabled={submitting} onPress={submitFeedback}>
                 {t('common.submit')}
               </Button>
             </FormSectionCard>
@@ -218,32 +228,34 @@ export const FeedbackGrievanceScreen: React.FC<{ navigation: any }> = ({ navigat
 
           {tab === 'grievance' ? (
             <FormSectionCard title={t('grv.grievanceTab')}>
-              <OptionSelector label="Category" value={grvCat} options={GRIEVANCE_CATEGORIES} onSelect={setGrvCat} />
-              <OptionSelector label="Priority" value={grvPriority} options={PRIORITIES} onSelect={setGrvPriority} />
-              <TextInput mode="outlined" label="Assigned Department (e.g. Administration, CSE, Exam Cell)" value={grvDept} onChangeText={setGrvDept} style={styles.input} />
-              <TextInput mode="outlined" label="Subject" value={grvSubject} onChangeText={setGrvSubject} style={styles.input} />
+              <ResponsiveGrid minItemWidth={230}>
+                <OptionSelector label="Category" value={grvCat} options={GRIEVANCE_CATEGORIES} onSelect={setGrvCat} />
+                <OptionSelector label="Priority" value={grvPriority} options={PRIORITIES} onSelect={setGrvPriority} />
+                <TextInput mode="outlined" label="Assigned Department (e.g. Administration, CSE)" value={grvDept} onChangeText={setGrvDept} style={styles.input} />
+                <TextInput mode="outlined" label="Subject" value={grvSubject} onChangeText={setGrvSubject} style={styles.input} />
+              </ResponsiveGrid>
               <TextInput mode="outlined" label="Grievance Description" value={grvDesc} onChangeText={setGrvDesc} multiline numberOfLines={4} style={styles.input} />
-              <View style={styles.switchRow}>
-                <Text>{t('common.anonymous')}</Text>
-                <Switch
-                  value={grvAnon}
-                  onValueChange={val => {
-                    setGrvAnon(val);
-                    if (val) {
-                      setAttachDocId('');
-                      setAttachDocName('');
-                    }
-                  }}
-                />
-              </View>
+              <SwitchRow
+                label={t('common.anonymous')}
+                value={grvAnon}
+                onValueChange={val => {
+                  setGrvAnon(val);
+                  if (val) {
+                    setAttachDocId('');
+                    setAttachDocName('');
+                  }
+                }}
+              />
               {grvAnon ? (
-                <Text style={styles.anonNote}>{t('grv.anonNotice')}</Text>
+                <Text style={[styles.anonNote, { color: colors.accent, backgroundColor: colors.infoSoft }]}>
+                  {t('grv.anonNotice')}
+                </Text>
               ) : (
-                <Button mode="outlined" icon="paperclip" onPress={attachEvidence} style={{ marginBottom: 10 }}>
+                <Button mode="outlined" icon="paperclip" onPress={attachEvidence} style={styles.attachBtn}>
                   {attachDocName ? `Attached: ${attachDocName}` : 'Attach Supporting Evidence (Optional)'}
                 </Button>
               )}
-              <Button mode="contained" loading={submitting} disabled={submitting} onPress={submitGrievance}>
+              <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={submitting} disabled={submitting} onPress={submitGrievance}>
                 {t('common.submit')}
               </Button>
             </FormSectionCard>
@@ -261,34 +273,38 @@ export const FeedbackGrievanceScreen: React.FC<{ navigation: any }> = ({ navigat
                   style={styles.input}
                 />
                 {trackedTicket ? (
-                  <View style={styles.itemCard}>
+                  <SubItemCard>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.bold}>{trackedTicket.ticket_id} — {trackedTicket.subject}</Text>
+                      <Text style={[styles.bold, { color: colors.textMain }]}>{trackedTicket.ticket_id} — {trackedTicket.subject}</Text>
                       <StatusBadge status={trackedTicket.status} />
                     </View>
-                    <Text style={styles.meta}>Dept: {trackedTicket.assigned_department} • Priority: {trackedTicket.priority}</Text>
+                    <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                      Dept: {trackedTicket.assigned_department} • Priority: {trackedTicket.priority}
+                    </Text>
                     {(trackedTicket.resolution_history || []).map((h, idx) => (
-                      <Text key={idx} style={styles.meta}>• [{h.status}] {h.response_message}</Text>
+                      <Text key={idx} style={[styles.meta, { color: colors.textSecondary }]}>
+                        • [{h.status}] {h.response_message}
+                      </Text>
                     ))}
-                  </View>
+                  </SubItemCard>
                 ) : null}
               </FormSectionCard>
 
               <FormSectionCard title="My Submitted Grievance Tickets">
                 {myTickets.length === 0 ? (
-                  <Text style={styles.muted}>{t('common.noData')}</Text>
+                  <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.noData')}</Text>
                 ) : (
                   myTickets.map(tk => (
-                    <View key={tk.id} style={styles.itemCard}>
+                    <SubItemCard key={tk.id}>
                       <View style={styles.rowBetween}>
-                        <Text style={styles.bold}>{tk.ticket_id} — {tk.subject}</Text>
+                        <Text style={[styles.bold, { color: colors.textMain }]}>{tk.ticket_id} — {tk.subject}</Text>
                         <StatusBadge status={tk.status} />
                       </View>
-                      <Text style={styles.meta}>{tk.category} • Dept: {tk.assigned_department}</Text>
+                      <Text style={[styles.meta, { color: colors.textSecondary }]}>{tk.category} • Dept: {tk.assigned_department}</Text>
                       {(tk.resolution_history || []).map((h, idx) => (
-                        <Text key={idx} style={styles.meta}>• [{h.status}] {h.response_message}</Text>
+                        <Text key={idx} style={[styles.meta, { color: colors.textSecondary }]}>• [{h.status}] {h.response_message}</Text>
                       ))}
-                    </View>
+                    </SubItemCard>
                   ))
                 )}
               </FormSectionCard>
@@ -302,14 +318,13 @@ export const FeedbackGrievanceScreen: React.FC<{ navigation: any }> = ({ navigat
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 32 },
   input: { marginBottom: 8 },
+  ratingLabel: { fontWeight: '600', marginBottom: 6 },
   chipRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 10 },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
-  anonNote: { fontSize: 12, color: PALETTE.accent, backgroundColor: '#EFF6FF', padding: 8, borderRadius: 8, marginBottom: 10 },
-  itemCard: { backgroundColor: '#F8FAFC', borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#E2E8F0' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  bold: { fontWeight: '700', flex: 1 },
-  meta: { fontSize: 12.5, color: PALETTE.textSecondary, marginTop: 3 },
-  muted: { color: PALETTE.textSecondary, textAlign: 'center', marginVertical: 12 },
+  anonNote: { fontSize: 12, padding: 10, borderRadius: 8, marginBottom: 10, lineHeight: 18 },
+  attachBtn: { marginBottom: 10 },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  bold: { fontWeight: '700', flex: 1, minWidth: 160 },
+  meta: { fontSize: 12.5, marginTop: 3 },
+  muted: { textAlign: 'center', marginVertical: 12 },
 });

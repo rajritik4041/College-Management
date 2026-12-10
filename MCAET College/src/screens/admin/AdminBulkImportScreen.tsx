@@ -1,16 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, HelperText, Switch, Text, useTheme } from 'react-native-paper';
+import { Button, Card, HelperText, Text } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
-import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  SwitchRow,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { bulkImportApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { RADII, useAppColors } from '../../theme/theme';
 import { triggerBinaryFileDownload } from '../../utils/downloadHelper';
 import { pickDocumentFile, PickedFile } from '../../utils/filePicker';
 
 export const AdminBulkImportScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [pickedFile, setPickedFile] = useState<PickedFile | null>(null);
   const [preview, setPreview] = useState<any>(null);
   const [autoApprove, setAutoApprove] = useState(false);
@@ -23,7 +30,7 @@ export const AdminBulkImportScreen: React.FC<{ navigation: any }> = ({ navigatio
   const loadHistory = useCallback(async () => {
     try {
       const hist = await bulkImportApi.getHistory();
-      setHistory(hist);
+      setHistory(Array.isArray(hist) ? hist : []);
     } catch {
       // ignore initial history load error
     }
@@ -68,8 +75,13 @@ export const AdminBulkImportScreen: React.FC<{ navigation: any }> = ({ navigatio
 
   const handleDownloadErrors = async () => {
     if (!preview?.invalid_rows?.length) return;
-    const res = await bulkImportApi.downloadErrorsCsv(preview.invalid_rows);
-    triggerBinaryFileDownload(res.buffer, res.contentType, res.filename);
+    setErr('');
+    try {
+      const res = await bulkImportApi.downloadErrorsCsv(preview.invalid_rows);
+      triggerBinaryFileDownload(res.buffer, res.contentType, res.filename);
+    } catch (e) {
+      setErr(normalizeApiError(e).message);
+    }
   };
 
   const handleCommit = async () => {
@@ -98,14 +110,14 @@ export const AdminBulkImportScreen: React.FC<{ navigation: any }> = ({ navigatio
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title="Bulk Student Import" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppHeader title="Bulk Student Import" onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPadding }}>
         <ResponsiveContainer size="wide">
           <FormSectionCard
             title="1. Download Template & Upload Student Sheet"
             subtitle="Supports .xlsx and .csv files. Mandatory columns: full_name, email, enrollment_number, department_code, programme_code, admission_year, current_semester, section_name.">
-            <ResponsiveGrid columns={3}>
+            <ResponsiveGrid columns={3} minItemWidth={210}>
               <Button mode="outlined" icon="microsoft-excel" onPress={() => handleDownloadTemplate('xlsx')}>
                 Excel Template (.xlsx)
               </Button>
@@ -124,40 +136,42 @@ export const AdminBulkImportScreen: React.FC<{ navigation: any }> = ({ navigatio
             </ResponsiveGrid>
             <Button
               mode="contained"
-              buttonColor={PALETTE.primary}
+              buttonColor={colors.primary}
+              textColor="#FFFFFF"
               loading={loadingPreview}
               disabled={loadingPreview || !pickedFile}
               onPress={handlePreview}
-              style={{ marginTop: 12 }}>
+              style={styles.previewBtn}>
               Validate &amp; Preview Import Rows
             </Button>
             {err ? <HelperText type="error">{err}</HelperText> : null}
-            {msg ? <Text style={{ color: PALETTE.success, fontWeight: '600', marginTop: 6 }}>{msg}</Text> : null}
+            {msg ? <Text style={[styles.successMsg, { color: colors.success }]}>{msg}</Text> : null}
           </FormSectionCard>
 
           {preview ? (
             <FormSectionCard
               title={`2. Validation Preview (${preview.valid_count} Valid / ${preview.invalid_count} Invalid)`}
               subtitle="Only valid rows will be imported. Invalid rows can be downloaded as a CSV error report.">
-              <View style={styles.toggleRow}>
-                <Text variant="bodySmall" style={{ flex: 1 }}>
-                  Explicitly approve imported student accounts immediately (default OFF → keeps status PENDING_ADMIN_APPROVAL)
-                </Text>
-                <Switch value={autoApprove} onValueChange={setAutoApprove} />
+              <View style={[styles.toggleBox, { borderBottomColor: colors.border }]}>
+                <SwitchRow
+                  label="Explicitly approve imported student accounts immediately (default OFF keeps status PENDING_ADMIN_APPROVAL)"
+                  value={autoApprove}
+                  onValueChange={setAutoApprove}
+                />
               </View>
 
               {preview.invalid_rows?.length > 0 && (
-                <View style={styles.errorPanel}>
+                <View style={[styles.errorPanel, { backgroundColor: colors.errorSoft }]}>
                   <View style={styles.row}>
-                    <Text variant="titleSmall" style={{ color: PALETTE.error, fontWeight: '700' }}>
+                    <Text variant="titleSmall" style={[styles.errHeading, { color: colors.error }]}>
                       Invalid / Duplicate Rows ({preview.invalid_rows.length})
                     </Text>
-                    <Button compact mode="outlined" textColor={PALETTE.error} onPress={handleDownloadErrors}>
+                    <Button compact mode="outlined" textColor={colors.error} onPress={handleDownloadErrors}>
                       Download Error CSV
                     </Button>
                   </View>
                   {preview.invalid_rows.slice(0, 20).map((r: any, idx: number) => (
-                    <Text key={idx} variant="bodySmall" style={{ color: '#7F1D1D', marginTop: 4 }}>
+                    <Text key={idx} variant="bodySmall" style={[styles.errRow, { color: colors.error }]}>
                       Row {r.row_number} ({r.enrollment_number || r.email || 'unknown'}): {(r.errors || []).join('; ')}
                     </Text>
                   ))}
@@ -165,22 +179,23 @@ export const AdminBulkImportScreen: React.FC<{ navigation: any }> = ({ navigatio
               )}
 
               {preview.valid_rows?.length > 0 && (
-                <View style={{ marginTop: 10 }}>
-                  <Text variant="titleSmall" style={{ color: PALETTE.success, fontWeight: '700', marginBottom: 6 }}>
+                <View style={styles.validWrap}>
+                  <Text variant="titleSmall" style={[styles.validHeading, { color: colors.success }]}>
                     Ready to Import ({preview.valid_rows.length} Valid Records)
                   </Text>
                   {preview.valid_rows.slice(0, 15).map((r: any, idx: number) => (
-                    <Text key={idx} variant="bodySmall">
+                    <Text key={idx} variant="bodySmall" style={{ color: colors.textMain }}>
                       • {r.enrollment_number} — {r.full_name} ({r.email}) • {r.department_code}/{r.programme_code} Sem {r.current_semester} Sec {r.section_name}
                     </Text>
                   ))}
                   <Button
                     mode="contained"
-                    buttonColor={PALETTE.success}
+                    buttonColor={colors.success}
+                    textColor="#FFFFFF"
                     loading={committing}
                     disabled={committing}
                     onPress={handleCommit}
-                    style={{ marginTop: 12 }}>
+                    style={styles.commitBtn}>
                     Import {preview.valid_count} Valid Student Record(s)
                   </Button>
                 </View>
@@ -190,18 +205,18 @@ export const AdminBulkImportScreen: React.FC<{ navigation: any }> = ({ navigatio
 
           <FormSectionCard title={`3. Bulk Import Audit History (${history.length})`}>
             {history.length === 0 ? (
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
                 No bulk imports performed yet.
               </Text>
             ) : (
               history.map(h => (
-                <Card key={h.id} style={[styles.card, { backgroundColor: theme.colors.background }]}>
-                  <Card.Content style={{ gap: 2 }}>
-                    <Text variant="titleSmall" style={{ fontWeight: '700' }}>{h.filename}</Text>
-                    <Text variant="bodySmall">
+                <Card key={h.id} style={[styles.card, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+                  <Card.Content style={styles.cardBody}>
+                    <Text variant="titleSmall" style={{ fontWeight: '700', color: colors.textMain }}>{h.filename}</Text>
+                    <Text variant="bodySmall" style={{ color: colors.textMain }}>
                       Imported: {h.imported_count} • Skipped Invalid: {h.invalid_count} • Auto-Approved: {h.auto_approved ? 'Yes' : 'No'}
                     </Text>
-                    <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    <Text variant="labelSmall" style={{ color: colors.textSecondary }}>
                       By {h.imported_by_name || h.imported_by_email} • {new Date(h.created_at).toLocaleString()}
                     </Text>
                   </Card.Content>
@@ -217,21 +232,16 @@ export const AdminBulkImportScreen: React.FC<{ navigation: any }> = ({ navigatio
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: PALETTE.border,
-  },
-  errorPanel: {
-    backgroundColor: PALETTE.errorSoft,
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 10,
-  },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  card: { borderRadius: 10, borderWidth: 1, borderColor: PALETTE.border, marginBottom: 8 },
+  previewBtn: { marginTop: 12 },
+  successMsg: { fontWeight: '600', marginTop: 6 },
+  toggleBox: { marginBottom: 12, paddingBottom: 6, borderBottomWidth: 1 },
+  errorPanel: { padding: 12, borderRadius: 10, marginBottom: 10 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  errHeading: { fontWeight: '700', flex: 1, minWidth: 160 },
+  errRow: { marginTop: 4 },
+  validWrap: { marginTop: 10, gap: 4 },
+  validHeading: { fontWeight: '700', marginBottom: 4 },
+  commitBtn: { marginTop: 12 },
+  card: { borderRadius: RADII.sm + 2, borderWidth: 1, marginBottom: 8 },
+  cardBody: { gap: 2 },
 });

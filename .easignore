@@ -1,0 +1,19 @@
+# Git-root .easignore for EAS Build archive filtering
+Backend/
+.venv/
+.private_backups/
+**/node_modules/
+**/.gradle/
+**/android/build/
+**/android/app/build/
+**/android/.cxx/
+**/ios/build/
+**/ios/Pods/
+**/dist/
+**/.bundle/
+**/coverage/
+*.keystore
+!**/android/app/debug.keystore
+.env
+.env.local
+.env.*.local

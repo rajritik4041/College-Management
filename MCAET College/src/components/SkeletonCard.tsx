@@ -1,18 +1,18 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useTheme } from 'react-native-paper';
+import { RADII, useAppColors } from '../theme/theme';
 
 export const SkeletonCard: React.FC<{ lines?: number }> = ({ lines = 3 }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
-      <View style={[styles.bar, styles.titleBar, { backgroundColor: theme.colors.surfaceVariant }]} />
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={[styles.bar, styles.titleBar, { backgroundColor: colors.surfaceTint }]} />
       {Array.from({ length: lines }).map((_, idx) => (
         <View
           key={idx}
           style={[
             styles.bar,
-            { backgroundColor: theme.colors.surfaceVariant, width: idx === lines - 1 ? '62%' : '92%' },
+            { backgroundColor: colors.surfaceTint, width: idx === lines - 1 ? '62%' : '92%' },
           ]}
         />
       ))}
@@ -22,7 +22,7 @@ export const SkeletonCard: React.FC<{ lines?: number }> = ({ lines = 3 }) => {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 12,
+    borderRadius: RADII.md,
     borderWidth: 1,
     padding: 16,
     marginBottom: 12,

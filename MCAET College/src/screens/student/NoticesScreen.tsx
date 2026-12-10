@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Linking, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, Searchbar, Text, useTheme } from 'react-native-paper';
+import { Button, Card, Chip, Searchbar, Text } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
-import { ResponsiveContainer } from '../../components/ResponsiveLayout';
+import { ResponsiveContainer, useScrollBottomPadding } from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { noticeApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 import type { NoticeItem } from '../../types';
 
 const GROUPS = [
@@ -19,7 +19,8 @@ const GROUPS = [
 ];
 
 export const NoticesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [group, setGroup] = useState('latest');
   const [search, setSearch] = useState('');
   const [notices, setNotices] = useState<NoticeItem[]>([]);
@@ -59,18 +60,18 @@ export const NoticesScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader
         title="Notices & Announcements"
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
       />
-      <ResponsiveContainer size="medium" style={{ paddingBottom: 4 }}>
+      <ResponsiveContainer size="medium" style={styles.headerBlock}>
         <Searchbar
           placeholder="Search circulars & announcements..."
           value={search}
           onChangeText={setSearch}
           onSubmitEditing={load}
-          style={{ marginBottom: 8 }}
+          style={styles.search}
         />
         <View style={styles.chipRow}>
           {GROUPS.map(g => (
@@ -79,7 +80,7 @@ export const NoticesScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
             </Chip>
           ))}
         </View>
-        {err ? <Text style={{ color: PALETTE.error, marginTop: 6 }}>{err}</Text> : null}
+        {err ? <Text style={[styles.errText, { color: colors.error }]}>{err}</Text> : null}
       </ResponsiveContainer>
 
       {loading ? (
@@ -91,7 +92,7 @@ export const NoticesScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
         <FlatList
           data={notices}
           keyExtractor={n => n.id}
-          contentContainerStyle={{ paddingBottom: 32 }}
+          contentContainerStyle={{ paddingBottom: bottomPadding }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
           ListEmptyComponent={
             <ResponsiveContainer size="medium">
@@ -103,25 +104,26 @@ export const NoticesScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
             </ResponsiveContainer>
           }
           renderItem={({ item }) => (
-            <ResponsiveContainer size="medium" style={{ paddingVertical: 4 }}>
+            <ResponsiveContainer size="medium" style={styles.itemWrap}>
               <Card
                 style={[
                   styles.card,
-                  { backgroundColor: theme.colors.surface },
-                  item.is_pinned && { borderLeftWidth: 4, borderLeftColor: PALETTE.warning },
+                  CARD_SHADOW,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                  item.is_pinned && { borderLeftWidth: 4, borderLeftColor: colors.warning },
                 ]}>
-                <Card.Content style={{ gap: 6 }}>
+                <Card.Content style={styles.cardBody}>
                   <View style={styles.row}>
-                    <Text variant="titleSmall" style={{ fontWeight: '700', flex: 1, color: PALETTE.primary }}>
+                    <Text variant="titleSmall" style={[styles.title, { color: colors.primary }]}>
                       {item.is_pinned ? '📌 ' : ''}
                       {item.title}
                     </Text>
                     <Chip compact>{item.category.toUpperCase()}</Chip>
                   </View>
-                  <Text variant="bodyMedium" style={{ lineHeight: 20 }}>
+                  <Text variant="bodyMedium" style={[styles.contentText, { color: colors.textMain }]}>
                     {item.content}
                   </Text>
-                  <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  <Text variant="labelSmall" style={{ color: colors.textSecondary }}>
                     By {item.created_by_name || 'Administration'} ({item.created_by_role?.toUpperCase()}) •{' '}
                     {new Date(item.created_at).toLocaleDateString()}
                     {item.expires_at ? ` • Expires: ${item.expires_at.slice(0, 10)}` : ''}
@@ -131,7 +133,7 @@ export const NoticesScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
                       compact
                       mode="outlined"
                       icon="file-pdf-box"
-                      style={{ alignSelf: 'flex-start', marginTop: 4 }}
+                      style={styles.attachBtn}
                       onPress={() => openAttachment(item.id)}>
                       {item.attachment_filename || 'View Notice Attachment'}
                     </Button>
@@ -148,7 +150,15 @@ export const NoticesScreen: React.FC<{ navigation: any }> = ({ navigation }) => 
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  headerBlock: { paddingBottom: 4 },
+  search: { marginBottom: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  card: { borderRadius: 12, borderWidth: 1, borderColor: PALETTE.border },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  errText: { marginTop: 6 },
+  itemWrap: { paddingVertical: 4 },
+  card: { borderRadius: RADII.md, borderWidth: 1 },
+  cardBody: { gap: 6 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  title: { fontWeight: '700', flex: 1, minWidth: 160 },
+  contentText: { lineHeight: 20 },
+  attachBtn: { alignSelf: 'flex-start', marginTop: 4 },
 });

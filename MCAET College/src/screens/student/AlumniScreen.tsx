@@ -1,18 +1,27 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, HelperText, SegmentedButtons, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
-import { FormSectionCard, ResponsiveContainer } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveTabBar,
+  SubItemCard,
+  SwitchRow,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { alumniApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
 import { useT } from '../../store/i18nStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { AlumniItem } from '../../types';
 
 export const AlumniScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const user = useAuthStore(s => s.user);
   const { t, tErr } = useT();
   const [tab, setTab] = useState('directory');
@@ -21,7 +30,6 @@ export const AlumniScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [myProfile, setMyProfile] = useState<AlumniItem | null>(null);
   const [deptFilter, setDeptFilter] = useState('');
 
-  // Registration & Consent form
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState('');
@@ -139,56 +147,61 @@ export const AlumniScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title={t('alumni.title')} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} rightActionIcon="refresh" onRightAction={loadData} />
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppHeader
+        title={t('alumni.title')}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+        rightActionIcon="refresh"
+        onRightAction={loadData}
+      />
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} />}
-      >
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} />}>
         <ResponsiveContainer size="medium">
-          <SegmentedButtons
+          <ResponsiveTabBar
             value={tab}
             onValueChange={setTab}
-            buttons={[
+            options={[
               { value: 'directory', label: 'Directory' },
               { value: 'events', label: `Events (${events.length})` },
               { value: 'register', label: myProfile ? 'My Consent' : 'Register' },
             ]}
-            style={{ marginBottom: 14 }}
           />
 
           {err ? <HelperText type="error" visible>{err}</HelperText> : null}
-          {msg ? <HelperText type="info" visible style={{ color: PALETTE.success }}>{msg}</HelperText> : null}
+          {msg ? <HelperText type="info" visible style={{ color: colors.success }}>{msg}</HelperText> : null}
 
           {tab === 'directory' ? (
-            <FormSectionCard title={t('alumni.directory')} subtitle="Only verified alumni who explicitly opted in appear below. Private contact details remain hidden unless consented.">
+            <FormSectionCard
+              title={t('alumni.directory')}
+              subtitle="Only verified alumni who explicitly opted in appear below. Private contact details remain hidden unless consented.">
               <TextInput
                 mode="outlined"
                 label="Filter Department Code (e.g. CSE, AE)"
                 value={deptFilter}
                 onChangeText={setDeptFilter}
                 right={<TextInput.Icon icon="magnify" onPress={loadData} />}
-                style={{ marginBottom: 10 }}
+                style={styles.filterInput}
               />
               {directory.length === 0 ? (
-                <Text style={styles.muted}>{t('common.noData')}</Text>
+                <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.noData')}</Text>
               ) : (
                 directory.map(a => (
-                  <View key={a.id} style={styles.itemCard}>
+                  <SubItemCard key={a.id}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.bold}>{a.full_name} (Batch {a.graduation_year})</Text>
+                      <Text style={[styles.bold, { color: colors.textMain }]}>{a.full_name} (Batch {a.graduation_year})</Text>
                       {a.mentorship_available ? <Chip compact icon="school">Mentor</Chip> : null}
                     </View>
-                    <Text style={styles.meta}>{a.department_code} • {a.programme_code}</Text>
+                    <Text style={[styles.meta, { color: colors.textSecondary }]}>{a.department_code} • {a.programme_code}</Text>
                     {a.current_company || a.job_title ? (
-                      <Text style={styles.meta}>{a.job_title || ''} @ {a.current_company || ''}</Text>
+                      <Text style={[styles.meta, { color: colors.textSecondary }]}>{a.job_title || ''} @ {a.current_company || ''}</Text>
                     ) : null}
-                    {a.location ? <Text style={styles.meta}>Location: {a.location}</Text> : null}
-                    {a.email ? <Text style={styles.meta}>Email: {a.email}</Text> : null}
-                    {a.phone ? <Text style={styles.meta}>Phone: {a.phone}</Text> : null}
-                    {a.linkedin_url ? <Text style={styles.meta}>LinkedIn: {a.linkedin_url}</Text> : null}
-                    {a.achievements ? <Text style={{ marginTop: 4, fontSize: 12.5 }}>{a.achievements}</Text> : null}
-                  </View>
+                    {a.location ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Location: {a.location}</Text> : null}
+                    {a.email ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Email: {a.email}</Text> : null}
+                    {a.phone ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Phone: {a.phone}</Text> : null}
+                    {a.linkedin_url ? <Text style={[styles.meta, { color: colors.textSecondary }]}>LinkedIn: {a.linkedin_url}</Text> : null}
+                    {a.achievements ? <Text style={[styles.achText, { color: colors.textMain }]}>{a.achievements}</Text> : null}
+                  </SubItemCard>
                 ))
               )}
             </FormSectionCard>
@@ -197,14 +210,16 @@ export const AlumniScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           {tab === 'events' ? (
             <FormSectionCard title={t('alumni.events')}>
               {events.length === 0 ? (
-                <Text style={styles.muted}>{t('common.noData')}</Text>
+                <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.noData')}</Text>
               ) : (
                 events.map(ev => (
-                  <View key={ev.id} style={styles.itemCard}>
-                    <Text style={styles.bold}>{ev.title} ({ev.event_type})</Text>
-                    <Text style={styles.meta}>Date: {ev.event_date} {ev.start_time ? `at ${ev.start_time}` : ''} • Venue/Link: {ev.venue_or_link}</Text>
-                    <Text style={{ marginTop: 4, fontSize: 13 }}>{ev.description}</Text>
-                  </View>
+                  <SubItemCard key={ev.id}>
+                    <Text style={[styles.bold, { color: colors.textMain }]}>{ev.title} ({ev.event_type})</Text>
+                    <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                      Date: {ev.event_date} {ev.start_time ? `at ${ev.start_time}` : ''} • Venue/Link: {ev.venue_or_link}
+                    </Text>
+                    <Text style={[styles.descText, { color: colors.textMain }]}>{ev.description}</Text>
+                  </SubItemCard>
                 ))
               )}
             </FormSectionCard>
@@ -213,40 +228,39 @@ export const AlumniScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
           {tab === 'register' ? (
             <FormSectionCard title={myProfile ? 'Manage Alumni Profile & Consent' : t('alumni.registerTitle')}>
               {myProfile ? (
-                <View style={{ marginBottom: 10 }}>
+                <View style={styles.statusBox}>
                   <StatusBadge status={myProfile.verification_status} />
                 </View>
               ) : (
-                <>
-                  <TextInput mode="outlined" label="Full Name" value={fullName} onChangeText={setFullName} style={styles.input} />
-                  <TextInput mode="outlined" label="Email Address" value={email} onChangeText={setEmail} style={styles.input} />
-                  <TextInput mode="outlined" label="MCAET Enrollment Number (for auto match)" value={enrNo} onChangeText={setEnrNo} style={styles.input} />
-                  <TextInput mode="outlined" label="Department Code (e.g. CSE)" value={deptCode} onChangeText={setDeptCode} style={styles.input} />
-                  <TextInput mode="outlined" label="Programme Code (e.g. BTECH_CSE)" value={progCode} onChangeText={setProgCode} style={styles.input} />
-                  <TextInput mode="outlined" label="Graduation Year" keyboardType="numeric" value={gradYear} onChangeText={setGradYear} style={styles.input} />
-                </>
+                <ResponsiveGrid minItemWidth={225}>
+                  <TextInput mode="outlined" label="Full Name" value={fullName} onChangeText={setFullName} />
+                  <TextInput mode="outlined" label="Email Address" value={email} onChangeText={setEmail} />
+                  <TextInput mode="outlined" label="MCAET Enrollment Number (for auto match)" value={enrNo} onChangeText={setEnrNo} />
+                  <TextInput mode="outlined" label="Department Code (e.g. CSE)" value={deptCode} onChangeText={setDeptCode} />
+                  <TextInput mode="outlined" label="Programme Code (e.g. BTECH_CSE)" value={progCode} onChangeText={setProgCode} />
+                  <TextInput mode="outlined" label="Graduation Year" keyboardType="numeric" value={gradYear} onChangeText={setGradYear} />
+                </ResponsiveGrid>
               )}
-              <TextInput mode="outlined" label="Current Organization / Company" value={company} onChangeText={setCompany} style={styles.input} />
-              <TextInput mode="outlined" label="Job Title / Role" value={jobTitle} onChangeText={setJobTitle} style={styles.input} />
-              <TextInput mode="outlined" label="City / Location" value={location} onChangeText={setLocation} style={styles.input} />
-              <TextInput mode="outlined" label="LinkedIn Profile URL" value={linkedinUrl} onChangeText={setLinkedinUrl} style={styles.input} />
-              <TextInput mode="outlined" label="Phone Number" value={phone} onChangeText={setPhone} style={styles.input} />
+              <ResponsiveGrid minItemWidth={225} style={styles.gridSpacer}>
+                <TextInput mode="outlined" label="Current Organization / Company" value={company} onChangeText={setCompany} />
+                <TextInput mode="outlined" label="Job Title / Role" value={jobTitle} onChangeText={setJobTitle} />
+                <TextInput mode="outlined" label="City / Location" value={location} onChangeText={setLocation} />
+                <TextInput mode="outlined" label="LinkedIn Profile URL" value={linkedinUrl} onChangeText={setLinkedinUrl} />
+                <TextInput mode="outlined" label="Phone Number" value={phone} onChangeText={setPhone} />
+              </ResponsiveGrid>
               <TextInput mode="outlined" label="Notable Achievements" value={achievements} onChangeText={setAchievements} multiline numberOfLines={2} style={styles.input} />
 
-              <View style={styles.switchRow}>
-                <Text>Available for Student Mentorship</Text>
-                <Switch value={mentorship} onValueChange={setMentorship} />
-              </View>
+              <SwitchRow label="Available for Student Mentorship" value={mentorship} onValueChange={setMentorship} />
 
-              <Text variant="titleSmall" style={{ fontWeight: '700', marginTop: 10, marginBottom: 6 }}>{t('alumni.consentTitle')}</Text>
-              <View style={styles.switchRow}><Text>Opt-in to appear in Student Alumni Directory</Text><Switch value={showInDirectory} onValueChange={setShowInDirectory} /></View>
-              <View style={styles.switchRow}><Text>Share Company & Job Title publicly</Text><Switch value={shareCompanyRole} onValueChange={setShareCompanyRole} /></View>
-              <View style={styles.switchRow}><Text>Share Email publicly (opt-in)</Text><Switch value={shareEmail} onValueChange={setShareEmail} /></View>
-              <View style={styles.switchRow}><Text>Share Phone publicly (opt-in)</Text><Switch value={sharePhone} onValueChange={setSharePhone} /></View>
-              <View style={styles.switchRow}><Text>Share Location publicly (opt-in)</Text><Switch value={shareLocation} onValueChange={setShareLocation} /></View>
-              <View style={styles.switchRow}><Text>Share LinkedIn URL publicly (opt-in)</Text><Switch value={shareLinkedin} onValueChange={setShareLinkedin} /></View>
+              <Text variant="titleSmall" style={[styles.consentTitle, { color: colors.primary }]}>{t('alumni.consentTitle')}</Text>
+              <SwitchRow label="Opt-in to appear in Student Alumni Directory" value={showInDirectory} onValueChange={setShowInDirectory} />
+              <SwitchRow label="Share Company & Job Title publicly" value={shareCompanyRole} onValueChange={setShareCompanyRole} />
+              <SwitchRow label="Share Email publicly (opt-in)" value={shareEmail} onValueChange={setShareEmail} />
+              <SwitchRow label="Share Phone publicly (opt-in)" value={sharePhone} onValueChange={setSharePhone} />
+              <SwitchRow label="Share Location publicly (opt-in)" value={shareLocation} onValueChange={setShareLocation} />
+              <SwitchRow label="Share LinkedIn URL publicly (opt-in)" value={shareLinkedin} onValueChange={setShareLinkedin} />
 
-              <Button mode="contained" loading={saving} disabled={saving} onPress={submitRegistrationOrConsent} style={{ marginTop: 12 }}>
+              <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={saving} disabled={saving} onPress={submitRegistrationOrConsent} style={styles.saveBtn}>
                 {t('common.save')}
               </Button>
             </FormSectionCard>
@@ -259,12 +273,16 @@ export const AlumniScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 32 },
-  muted: { color: PALETTE.textSecondary, textAlign: 'center', marginVertical: 12 },
-  itemCard: { backgroundColor: '#F8FAFC', borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#E2E8F0' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  bold: { fontWeight: '700', flex: 1 },
-  meta: { color: PALETTE.textSecondary, fontSize: 12.5, marginTop: 2 },
-  input: { marginBottom: 8 },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
+  filterInput: { marginBottom: 10 },
+  muted: { textAlign: 'center', marginVertical: 12 },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  bold: { fontWeight: '700', flex: 1, minWidth: 160 },
+  meta: { fontSize: 12.5, marginTop: 2 },
+  achText: { marginTop: 4, fontSize: 12.5 },
+  descText: { marginTop: 4, fontSize: 13 },
+  statusBox: { marginBottom: 10 },
+  gridSpacer: { marginTop: 8 },
+  input: { marginTop: 8, marginBottom: 6 },
+  consentTitle: { fontWeight: '700', marginTop: 10, marginBottom: 4 },
+  saveBtn: { marginTop: 12 },
 });

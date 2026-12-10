@@ -1,0 +1,6 @@
+dist/
+android/
+ios/
+.bundle/
+coverage/
+node_modules/

@@ -55,7 +55,7 @@ describe('Role-Based Navigation & App Rendering', () => {
     useAuthStore.setState({ isHydrating: false, isAuthenticated: false, user: null });
     const { getByText } = await render(<App />);
     await waitFor(() => {
-      expect(getByText('Sign In to Portal')).toBeTruthy();
+      expect(getByText('Sign In (Student / Faculty / Admin)')).toBeTruthy();
       expect(getByText('New Student Registration')).toBeTruthy();
     });
   });

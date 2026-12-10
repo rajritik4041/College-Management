@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, HelperText, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, HelperText, ProgressBar, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { documentApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import { pickDocumentFile, pickPhotoFile, PickedFile } from '../../utils/filePicker';
 
 const DOC_TYPES = [
@@ -35,7 +40,8 @@ const OTHER_CATEGORY_PRESETS = [
 ];
 
 export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = ({ navigation, route }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [docType, setDocType] = useState<string>(route.params?.defaultType || 'tenth_marksheet');
   const [documentTitle, setDocumentTitle] = useState('');
   const [documentCategory, setDocumentCategory] = useState('');
@@ -110,22 +116,22 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader title="Upload Academic Document" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="medium">
           <FormSectionCard
             title="Secure Document Upload"
             subtitle="Allowed formats: PDF, JPG, JPEG, PNG (max 5 MB). Documents are verified by Faculty / Admin.">
-            <View style={{ gap: 12 }}>
+            <View style={styles.formGap}>
               <OptionSelector label="Document Type" value={docType} options={DOC_TYPES} onSelect={setDocType} />
 
               {docType === 'other' && (
-                <View style={styles.otherBox}>
-                  <Text variant="titleSmall" style={{ fontWeight: '700', color: PALETTE.primary }}>
+                <View style={[styles.otherBox, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}>
+                  <Text variant="titleSmall" style={[styles.otherTitle, { color: colors.primary }]}>
                     Other Institutional Document Details
                   </Text>
-                  <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  <Text variant="labelSmall" style={{ color: colors.textSecondary }}>
                     Quick Category Selection:
                   </Text>
                   <View style={styles.chipRow}>
@@ -144,7 +150,7 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
                     ))}
                   </View>
 
-                  <ResponsiveGrid>
+                  <ResponsiveGrid minItemWidth={220}>
                     <TextInput
                       mode="outlined"
                       label="Document Name / Title *"
@@ -178,7 +184,7 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
                 </View>
               )}
 
-              <ResponsiveGrid>
+              <ResponsiveGrid minItemWidth={210}>
                 <Button mode="outlined" icon="image-outline" onPress={pickImage}>
                   Pick Photo (JPG/PNG)
                 </Button>
@@ -188,20 +194,20 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
               </ResponsiveGrid>
 
               {selectedFile && (
-                <Text variant="bodyMedium" style={{ fontWeight: '600', color: PALETTE.primary }}>
+                <Text variant="bodyMedium" style={[styles.selectedFile, { color: colors.primary }]}>
                   Selected: {selectedFile.name} ({selectedFile.type})
                 </Text>
               )}
               {uploading && (
                 <View>
-                  <ProgressBar progress={progress} color={PALETTE.accent} style={{ height: 8, borderRadius: 4 }} />
-                  <Text variant="labelSmall" style={{ marginTop: 4 }}>
+                  <ProgressBar progress={progress} color={colors.accent} style={styles.progressBar} />
+                  <Text variant="labelSmall" style={[styles.progressLabel, { color: colors.textSecondary }]}>
                     Uploading... {Math.round(progress * 100)}%
                   </Text>
                 </View>
               )}
               {err ? <HelperText type="error">{err}</HelperText> : null}
-              <Button mode="contained" buttonColor={PALETTE.primary} loading={uploading} disabled={uploading} onPress={uploadNow}>
+              <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={uploading} disabled={uploading} onPress={uploadNow}>
                 Upload Securely to Vault
               </Button>
             </View>
@@ -214,18 +220,20 @@ export const UploadDocumentScreen: React.FC<{ navigation: any; route: any }> = (
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingBottom: 32 },
+  formGap: { gap: 12 },
   otherBox: {
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: PALETTE.border,
-    backgroundColor: 'rgba(18, 59, 102, 0.03)',
     gap: 10,
   },
+  otherTitle: { fontWeight: '700' },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
   },
+  selectedFile: { fontWeight: '600' },
+  progressBar: { height: 8, borderRadius: 4 },
+  progressLabel: { marginTop: 4 },
 });

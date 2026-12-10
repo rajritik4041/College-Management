@@ -1,18 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
-import { FormSectionCard, ResponsiveContainer } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  SubItemCard,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { certificateApi, documentApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useT } from '../../store/i18nStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { CertificateRequestItem } from '../../types';
 import { pickDocumentFile } from '../../utils/filePicker';
 
 export const AdminCertificatesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const { t, tErr } = useT();
   const [requests, setRequests] = useState<CertificateRequestItem[]>([]);
   const [refMap, setRefMap] = useState<Record<string, string>>({});
@@ -73,43 +80,50 @@ export const AdminCertificatesScreen: React.FC<{ navigation: any }> = ({ navigat
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title={t('cert.title')} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} rightActionIcon="refresh" onRightAction={loadData} />
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppHeader
+        title={t('cert.title')}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+        rightActionIcon="refresh"
+        onRightAction={loadData}
+      />
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} />}
-      >
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} />}>
         <ResponsiveContainer size="medium">
           {err ? <HelperText type="error" visible>{err}</HelperText> : null}
-          {msg ? <HelperText type="info" visible style={{ color: PALETTE.success }}>{msg}</HelperText> : null}
+          {msg ? <HelperText type="info" visible style={{ color: colors.success }}>{msg}</HelperText> : null}
 
           <FormSectionCard
             title="Certificate Verification & Issuance Queue"
-            subtitle="Official signed PDF must be uploaded by authorized staff before issuing a certificate."
-          >
+            subtitle="Official signed PDF must be uploaded by authorized staff before issuing a certificate.">
             {requests.length === 0 ? (
-              <Text style={styles.muted}>{t('common.noData')}</Text>
+              <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.noData')}</Text>
             ) : (
               requests.map(r => (
-                <View key={r.id} style={styles.itemCard}>
+                <SubItemCard key={r.id}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.bold}>{r.certificate_type} — {r.application_number}</Text>
+                    <Text style={[styles.bold, { color: colors.textMain }]}>{r.certificate_type} — {r.application_number}</Text>
                     <StatusBadge status={r.status} />
                   </View>
-                  <Text style={styles.meta}>Student: {r.student_name || 'Student'} ({r.enrollment_number || ''})</Text>
-                  <Text style={styles.meta}>Purpose: {r.purpose}</Text>
-                  <TextInput mode="outlined" label="Official Reference No." value={refMap[r.id] || ''} onChangeText={v => setRefMap(p => ({ ...p, [r.id]: v }))} style={styles.input} />
-                  <TextInput mode="outlined" label={t('common.remarks')} value={remarksMap[r.id] || ''} onChangeText={v => setRemarksMap(p => ({ ...p, [r.id]: v }))} style={styles.input} />
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                    Student: {r.student_name || 'Student'} ({r.enrollment_number || ''})
+                  </Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>Purpose: {r.purpose}</Text>
+                  <ResponsiveGrid columns={2} minItemWidth={210} style={styles.inputGrid}>
+                    <TextInput mode="outlined" label="Official Reference No." value={refMap[r.id] || ''} onChangeText={v => setRefMap(p => ({ ...p, [r.id]: v }))} />
+                    <TextInput mode="outlined" label={t('common.remarks')} value={remarksMap[r.id] || ''} onChangeText={v => setRemarksMap(p => ({ ...p, [r.id]: v }))} />
+                  </ResponsiveGrid>
 
                   <View style={styles.rowGap}>
                     <Button mode="outlined" icon="file-upload" onPress={() => uploadSignedCertificatePdf(r)}>
                       {docNameMap[r.id] ? `Signed PDF: ${docNameMap[r.id]}` : 'Upload Official Signed PDF'}
                     </Button>
                     <Button mode="contained-tonal" onPress={() => reviewCertificate(r, 'Approved')}>{t('common.approve')}</Button>
-                    <Button mode="contained" onPress={() => reviewCertificate(r, 'Issued')}>{t('common.issue')}</Button>
-                    <Button mode="outlined" textColor={PALETTE.error} onPress={() => reviewCertificate(r, 'Rejected')}>{t('common.reject')}</Button>
+                    <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" onPress={() => reviewCertificate(r, 'Issued')}>{t('common.issue')}</Button>
+                    <Button mode="outlined" textColor={colors.error} onPress={() => reviewCertificate(r, 'Rejected')}>{t('common.reject')}</Button>
                   </View>
-                </View>
+                </SubItemCard>
               ))
             )}
           </FormSectionCard>
@@ -121,12 +135,10 @@ export const AdminCertificatesScreen: React.FC<{ navigation: any }> = ({ navigat
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 32 },
-  muted: { color: PALETTE.textSecondary, textAlign: 'center', marginVertical: 12 },
-  itemCard: { backgroundColor: '#F8FAFC', borderRadius: 10, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: '#E2E8F0' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  bold: { fontWeight: '700', flex: 1 },
-  meta: { color: PALETTE.textSecondary, fontSize: 12.5, marginTop: 3 },
-  input: { marginTop: 6 },
+  muted: { textAlign: 'center', marginVertical: 12 },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  bold: { fontWeight: '700', flex: 1, minWidth: 160 },
+  meta: { fontSize: 12.5, marginTop: 3 },
+  inputGrid: { marginTop: 8 },
   rowGap: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 10 },
 });

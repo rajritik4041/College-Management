@@ -1,17 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Card, Text, useTheme } from 'react-native-paper';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { ProgressBar, Text } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
-import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ModuleActionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  StatKpiCard,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { adminApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 
 export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -39,34 +46,44 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
   const c = data?.counts;
 
   const kpis = [
-    { label: 'Total Students', value: c?.total_students ?? 0, color: PALETTE.primary },
-    { label: 'Approved Students', value: c?.approved_students ?? 0, color: PALETTE.success },
-    { label: 'Pending Student Regs', value: c?.pending_student_registrations ?? 0, color: PALETTE.warning },
-    { label: 'Total Faculty', value: c?.total_faculty ?? c?.total_professors ?? 0, color: PALETTE.accent },
-    { label: 'Pending Faculty', value: c?.pending_professor_approvals ?? 0, color: PALETTE.error },
-    { label: 'Departments', value: c?.total_departments ?? 0, color: PALETTE.primary },
-    { label: 'Academic Records', value: c?.total_academic_records ?? 0, color: PALETTE.secondary },
-    { label: 'Uploaded Documents', value: c?.total_uploaded_documents ?? 0, color: PALETTE.success },
+    { label: 'Total Students', value: c?.total_students ?? 0, icon: 'account-group-outline', color: colors.primary },
+    { label: 'Approved Students', value: c?.approved_students ?? 0, icon: 'check-circle-outline', color: colors.success },
+    { label: 'Pending Regs', value: c?.pending_student_registrations ?? 0, icon: 'clock-alert-outline', color: colors.warning },
+    { label: 'Total Faculty', value: c?.total_faculty ?? c?.total_professors ?? 0, icon: 'account-tie-outline', color: colors.accent },
+    { label: 'Pending Faculty', value: c?.pending_professor_approvals ?? 0, icon: 'account-clock-outline', color: colors.error },
+    { label: 'Departments', value: c?.total_departments ?? 0, icon: 'domain', color: colors.primary },
+    { label: 'Academic Records', value: c?.total_academic_records ?? 0, icon: 'school-outline', color: colors.secondary },
+    { label: 'Uploaded Docs', value: c?.total_uploaded_documents ?? 0, icon: 'folder-multiple-outline', color: colors.success },
   ];
 
   const menuItems = [
-    { icon: 'account-group-outline', title: 'Students & Registrations', route: 'AdminStudents' },
-    { icon: 'account-tie-outline', title: 'Faculty, Scopes & Admins', route: 'AdminProfessors' },
-    { icon: 'chart-box-outline', title: 'Institutional Analytics', route: 'AdminAnalytics' },
-    { icon: 'database-import-outline', title: 'Bulk Student Import', route: 'AdminBulkImport' },
-    { icon: 'calendar-check-outline', title: 'Attendance Reports', route: 'AdminAttendanceReports' },
-    { icon: 'bullhorn-outline', title: 'Notice Management', route: 'AdminNotices' },
-    { icon: 'calendar-clock', title: 'Calendar & Timetable', route: 'AdminCalendarTimetable' },
-    { icon: 'lifebuoy', title: 'Student Helpdesk', route: 'AdminHelpdesk' },
-    { icon: 'folder-multiple-outline', title: 'Student Document Vault', route: 'AdminDocuments' },
-    { icon: 'file-export-outline', title: 'Custom Student Report & Export', route: 'AdminReports' },
-    { icon: 'domain', title: 'Depts, Programmes & Sessions', route: 'AdminAcademicConfig' },
-    { icon: 'comment-check-outline', title: 'Correction Requests', route: 'AdminCorrections' },
-    { icon: 'shield-search', title: 'Audit Logs', route: 'AdminAuditLogs' },
+    { icon: 'account-group-outline', title: 'Students & Registrations', subtitle: 'Approvals, cohorts & profiles', route: 'AdminStudents' },
+    { icon: 'account-tie-outline', title: 'Faculty, Scopes & Admins', subtitle: 'Verify faculty & assign scopes', route: 'AdminProfessors' },
+    { icon: 'chart-box-outline', title: 'Institutional Analytics', subtitle: 'Live SGPA, CGPA & cohort metrics', route: 'AdminAnalytics' },
+    { icon: 'database-import-outline', title: 'Bulk Student Import', subtitle: 'Upload Excel / CSV student sheets', route: 'AdminBulkImport' },
+    { icon: 'calendar-check-outline', title: 'Attendance Reports', subtitle: 'Department & subject logs', route: 'AdminAttendanceReports' },
+    { icon: 'bullhorn-outline', title: 'Notice Management', subtitle: 'Circulars, alerts & attachments', route: 'AdminNotices' },
+    { icon: 'calendar-clock', title: 'Calendar & Timetable', subtitle: 'Schedule classes & exam dates', route: 'AdminCalendarTimetable' },
+    { icon: 'lifebuoy', title: 'Student Helpdesk', subtitle: 'Support & record correction queue', route: 'AdminHelpdesk' },
+    { icon: 'folder-multiple-outline', title: 'Student Document Vault', subtitle: 'Verify marksheets & certificates', route: 'AdminDocuments' },
+    { icon: 'file-export-outline', title: 'Custom Reports & Export', subtitle: 'Filter & export Excel, CSV, PDF', route: 'AdminReports' },
+    { icon: 'domain', title: 'Depts, Programmes & Sessions', subtitle: 'Academic structure configuration', route: 'AdminAcademicConfig' },
+    { icon: 'comment-check-outline', title: 'Correction Requests', subtitle: 'Review locked record unlock requests', route: 'AdminCorrections' },
+    { icon: 'shield-search', title: 'Audit Logs', subtitle: 'Security & activity trail', route: 'AdminAuditLogs' },
+    { icon: 'file-document-edit-outline', title: 'Examinations', subtitle: 'Exam forms, roll nos & admit cards', route: 'AdminExaminations' },
+    { icon: 'certificate-outline', title: 'Certificates', subtitle: 'Bonafide, TC & transcript issuance', route: 'AdminCertificates' },
+    { icon: 'book-open-page-variant', title: 'Subjects & Curriculum', subtitle: 'Subjects & faculty teaching load', route: 'AdminCurriculum' },
+    { icon: 'cash-multiple', title: 'Scholarships', subtitle: 'Schemes & application review', route: 'AdminScholarships' },
+    { icon: 'briefcase-outline', title: 'Placements Cell', subtitle: 'Drives, resumes & shortlisting', route: 'AdminPlacements' },
+    { icon: 'account-group-outline', title: 'Alumni & Grievances', subtitle: 'Alumni verification & feedback', route: 'AdminAlumniGrievance' },
+    { icon: 'account-search', title: 'Global Search', subtitle: 'Unified search & saved presets', route: 'AdminGlobalSearch' },
+    { icon: 'database-lock', title: 'Backups & System Health', subtitle: 'MongoDB metrics & SHA-256 backups', route: 'AdminSystemBackup' },
   ];
 
+  const totalStudentsCount = Math.max(1, c?.total_students ?? 1);
+
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader
         title="Admin Control Center"
         subtitle="MCAET Institutional Oversight"
@@ -74,7 +91,7 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
         onRightAction={() => navigation.navigate('Notifications')}
       />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}>
         <ResponsiveContainer size="wide">
           {loading ? (
@@ -86,63 +103,88 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
             <EmptyState icon="alert-circle-outline" title="Failed to Load Dashboard" description={error} actionLabel="Retry" onAction={load} />
           ) : data ? (
             <>
-              <ResponsiveGrid columns={4} style={{ marginBottom: 14 }}>
+              <ResponsiveGrid columns={4} minItemWidth={150} style={styles.sectionGap}>
                 {kpis.map(k => (
-                  <Card key={k.label} style={[styles.kpiCard, { backgroundColor: theme.colors.surface }]}>
-                    <Card.Content>
-                      <Text variant="headlineSmall" style={{ fontWeight: '700', color: k.color }}>
-                        {k.value}
-                      </Text>
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        {k.label}
-                      </Text>
-                    </Card.Content>
-                  </Card>
+                  <StatKpiCard
+                    key={k.label}
+                    label={k.label}
+                    value={k.value}
+                    icon={k.icon}
+                    accentColor={k.color}
+                  />
                 ))}
               </ResponsiveGrid>
 
-              <ResponsiveGrid columns={2}>
-                <FormSectionCard title="Department-Wise Students">
+              <ResponsiveGrid columns={2} minItemWidth={260}>
+                <FormSectionCard title="Department-Wise Student Distribution">
                   {data.department_statistics?.length ? (
-                    data.department_statistics.map((d: any) => (
-                      <View key={d.department_code} style={styles.statRow}>
-                        <Text variant="bodyMedium">{d.department_code}</Text>
-                        <Text variant="bodyMedium" style={{ fontWeight: '700' }}>{d.count}</Text>
-                      </View>
-                    ))
+                    <View style={styles.distList}>
+                      {data.department_statistics.map((d: any) => (
+                        <View key={d.department_code} style={styles.distItem}>
+                          <View style={styles.statRow}>
+                            <Text variant="bodyMedium" style={[styles.statLabel, { color: colors.textMain }]}>
+                              {d.department_code}
+                            </Text>
+                            <View style={[styles.countPill, { backgroundColor: colors.surfaceTint }]}>
+                              <Text variant="labelMedium" style={[styles.countText, { color: colors.primary }]}>
+                                {d.count}
+                              </Text>
+                            </View>
+                          </View>
+                          <ProgressBar
+                            progress={Math.min(1, (d.count || 0) / totalStudentsCount)}
+                            color={colors.primary}
+                            style={styles.distBar}
+                          />
+                        </View>
+                      ))}
+                    </View>
                   ) : (
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>No student records yet</Text>
+                    <Text variant="bodySmall" style={{ color: colors.textSecondary }}>No student records yet</Text>
                   )}
                 </FormSectionCard>
 
                 <FormSectionCard title="Programme Distribution">
                   {data.programme_statistics?.length ? (
-                    data.programme_statistics.map((p: any) => (
-                      <View key={p.programme_code} style={styles.statRow}>
-                        <Text variant="bodyMedium">{p.programme_code}</Text>
-                        <Text variant="bodyMedium" style={{ fontWeight: '700' }}>{p.count}</Text>
-                      </View>
-                    ))
+                    <View style={styles.distList}>
+                      {data.programme_statistics.map((p: any) => (
+                        <View key={p.programme_code} style={styles.distItem}>
+                          <View style={styles.statRow}>
+                            <Text variant="bodyMedium" style={[styles.statLabel, { color: colors.textMain }]}>
+                              {p.programme_code}
+                            </Text>
+                            <View style={[styles.countPill, { backgroundColor: colors.surfaceTint }]}>
+                              <Text variant="labelMedium" style={[styles.countText, { color: colors.secondary }]}>
+                                {p.count}
+                              </Text>
+                            </View>
+                          </View>
+                          <ProgressBar
+                            progress={Math.min(1, (p.count || 0) / totalStudentsCount)}
+                            color={colors.secondary}
+                            style={styles.distBar}
+                          />
+                        </View>
+                      ))}
+                    </View>
                   ) : (
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>No programmes populated yet</Text>
+                    <Text variant="bodySmall" style={{ color: colors.textSecondary }}>No programmes populated yet</Text>
                   )}
                 </FormSectionCard>
               </ResponsiveGrid>
 
-              <FormSectionCard title="Administration Modules" subtitle="Manage approvals, academic structures, documents, and custom exports.">
-                <ResponsiveGrid columns={3}>
+              <FormSectionCard
+                title="Administration Modules"
+                subtitle="Manage approvals, academic structures, documents, and custom exports.">
+                <ResponsiveGrid columns={3} minItemWidth={240}>
                   {menuItems.map(item => (
-                    <Card
+                    <ModuleActionCard
                       key={item.route}
-                      style={[styles.menuCard, { backgroundColor: theme.colors.surface }]}
-                      onPress={() => navigation.navigate(item.route)}>
-                      <Card.Content style={{ gap: 6 }}>
-                        <Icon name={item.icon} size={26} color={PALETTE.primary} />
-                        <Text variant="titleSmall" style={{ fontWeight: '700' }}>
-                          {item.title}
-                        </Text>
-                      </Card.Content>
-                    </Card>
+                      icon={item.icon}
+                      title={item.title}
+                      subtitle={item.subtitle}
+                      onPress={() => navigation.navigate(item.route)}
+                    />
                   ))}
                 </ResponsiveGrid>
               </FormSectionCard>
@@ -156,8 +198,12 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingBottom: 32 },
-  kpiCard: { borderRadius: 12, borderWidth: 1, borderColor: PALETTE.border },
-  statRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
-  menuCard: { borderRadius: 12, borderWidth: 1, borderColor: PALETTE.border },
+  sectionGap: { marginBottom: 14 },
+  distList: { gap: 10 },
+  distItem: { gap: 4 },
+  statRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  statLabel: { fontWeight: '600', flex: 1, minWidth: 0 },
+  countPill: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999 },
+  countText: { fontWeight: '700' },
+  distBar: { height: 6, borderRadius: 4 },
 });

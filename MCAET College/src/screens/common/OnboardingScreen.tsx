@@ -1,12 +1,16 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Text, useTheme } from 'react-native-paper';
+import { Button, Card, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
-import { PALETTE } from '../../theme/theme';
+import { ResponsiveContainer, ResponsiveGrid, useResponsive } from '../../components/ResponsiveLayout';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 
 export const OnboardingScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const insets = useSafeAreaInsets();
+  const { isSmallPhone } = useResponsive();
+
   const highlights = [
     {
       icon: 'clipboard-check-outline',
@@ -26,54 +30,147 @@ export const OnboardingScreen: React.FC<{ navigation: any }> = ({ navigation }) 
   ];
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]} contentContainerStyle={styles.content}>
-      <ResponsiveContainer size="medium">
-        <View style={styles.banner}>
-          <Icon name="bank" size={44} color="#FFFFFF" />
-          <Text variant="headlineSmall" style={styles.bannerTitle}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: Math.max(insets.top, 8),
+          paddingBottom: Math.max(insets.bottom, 16) + 20,
+        },
+      ]}>
+      <ResponsiveContainer size="wide">
+        <View style={[styles.banner, { backgroundColor: colors.brandBannerBg }]}>
+          <View style={styles.emblemBox}>
+            <Icon name="bank" size={isSmallPhone ? 32 : 38} color="#FFFFFF" />
+          </View>
+          <Text
+            variant={isSmallPhone ? 'titleLarge' : 'headlineSmall'}
+            style={styles.bannerTitle}>
             MCAET Academic Record Portal
           </Text>
-          <Text variant="bodySmall" style={styles.bannerSub}>
-            Mahamaya College of Agricultural Engineering &amp; Technology, Akbarpur, Ambedkar Nagar (U.P.)
+          <Text variant="bodyMedium" style={styles.bannerSub}>
+            Mahamaya College of Agricultural Engineering &amp; Technology
           </Text>
-          <Text variant="labelSmall" style={styles.bannerUniv}>
-            Affiliated to Acharya Narendra Deva University of Agriculture &amp; Technology (ANDUAT), Ayodhya
+          <Text variant="bodySmall" style={styles.bannerLocation}>
+            Akbarpur, Ambedkar Nagar, Uttar Pradesh
           </Text>
+          <View style={styles.univPill}>
+            <Icon name="school-outline" size={15} color="rgba(255,255,255,0.9)" />
+            <Text variant="labelSmall" style={styles.bannerUniv}>
+              Affiliated to Acharya Narendra Deva University of Agriculture &amp; Technology (ANDUAT), Ayodhya
+            </Text>
+          </View>
         </View>
 
-        <ResponsiveGrid columns={3} style={{ marginBottom: 14 }}>
+        <Text variant="titleMedium" style={[styles.sectionHeading, { color: colors.primary }]}>
+          Core Institutional Capabilities
+        </Text>
+
+        <ResponsiveGrid columns={3} minItemWidth={250} style={styles.gridSection}>
           {highlights.map(item => (
-            <Card key={item.title} style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-              <Card.Content style={styles.cardRow}>
-                <View style={styles.iconBox}>
-                  <Icon name={item.icon} size={26} color={PALETTE.primary} />
-                </View>
-                <View style={styles.cardText}>
-                  <Text variant="titleMedium" style={{ fontWeight: '700', color: theme.colors.onSurface }}>
+            <Card
+              key={item.title}
+              style={[
+                styles.card,
+                CARD_SHADOW,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}>
+              <Card.Content style={styles.cardBody}>
+                <View style={styles.cardHeaderRow}>
+                  <View style={[styles.iconBox, { backgroundColor: colors.surfaceTint }]}>
+                    <Icon name={item.icon} size={24} color={colors.primary} />
+                  </View>
+                  <Text
+                    variant="titleSmall"
+                    style={[styles.cardTitle, { color: colors.textMain }]}>
                     {item.title}
                   </Text>
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4, lineHeight: 19 }}>
-                    {item.desc}
-                  </Text>
                 </View>
+                <Text variant="bodySmall" style={[styles.cardDesc, { color: colors.textSecondary }]}>
+                  {item.desc}
+                </Text>
               </Card.Content>
             </Card>
           ))}
         </ResponsiveGrid>
 
-        <View style={styles.actions}>
-          <Button mode="contained" buttonColor={PALETTE.primary} onPress={() => navigation.navigate('Login')} style={styles.btn}>
-            Sign In to Portal
-          </Button>
-          <Button mode="outlined" onPress={() => navigation.navigate('StudentRegister')} style={styles.btn}>
-            New Student Registration
-          </Button>
-          <Button mode="text" onPress={() => navigation.navigate('ProfessorRegister')}>
-            Faculty / Professor Registration
-          </Button>
-        </View>
+        <ResponsiveGrid columns={2} minItemWidth={260} style={styles.ctaGrid}>
+          <Card
+            style={[
+              styles.card,
+              CARD_SHADOW,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}>
+            <Card.Content style={styles.ctaCardBody}>
+              <View style={styles.cardHeaderRow}>
+                <View style={[styles.iconBox, { backgroundColor: colors.surfaceTint }]}>
+                  <Icon name="login-variant" size={22} color={colors.primary} />
+                </View>
+                <View style={styles.ctaHeaderText}>
+                  <Text variant="titleMedium" style={[styles.ctaTitle, { color: colors.primary }]}>
+                    Portal Sign In
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
+                    Existing Student, Faculty, and Admin accounts
+                  </Text>
+                </View>
+              </View>
+              <Text variant="bodySmall" style={[styles.ctaDesc, { color: colors.textSecondary }]}>
+                Access dashboards, academic records, verification queues, attendance registers, and document vault.
+              </Text>
+              <Button
+                mode="contained"
+                icon="login"
+                buttonColor={colors.primary}
+                textColor="#FFFFFF"
+                onPress={() => navigation.navigate('Login')}
+                style={styles.btn}>
+                Sign In (Student / Faculty / Admin)
+              </Button>
+            </Card.Content>
+          </Card>
 
-        <Text variant="labelSmall" style={[styles.disclaimer, { color: theme.colors.onSurfaceVariant }]}>
+          <Card
+            style={[
+              styles.card,
+              CARD_SHADOW,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}>
+            <Card.Content style={styles.ctaCardBody}>
+              <View style={styles.cardHeaderRow}>
+                <View style={[styles.iconBox, { backgroundColor: colors.surfaceTint }]}>
+                  <Icon name="account-plus-outline" size={22} color={colors.secondary} />
+                </View>
+                <View style={styles.ctaHeaderText}>
+                  <Text variant="titleMedium" style={[styles.ctaTitle, { color: colors.primary }]}>
+                    New Account Registration
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
+                    Email verification &amp; institutional approval
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.regButtons}>
+                <Button
+                  mode="outlined"
+                  icon="school-outline"
+                  onPress={() => navigation.navigate('StudentRegister')}
+                  style={styles.btn}>
+                  New Student Registration
+                </Button>
+                <Button
+                  mode="text"
+                  icon="account-tie-outline"
+                  onPress={() => navigation.navigate('ProfessorRegister')}>
+                  Faculty / Professor Registration
+                </Button>
+              </View>
+            </Card.Content>
+          </Card>
+        </ResponsiveGrid>
+
+        <Text variant="labelSmall" style={[styles.disclaimer, { color: colors.textSecondary }]}>
           Institutional portal software prepared for MCAET academic record workflows. Official institutional deployment remains subject to college administration authorization.
         </Text>
       </ResponsiveContainer>
@@ -83,30 +180,122 @@ export const OnboardingScreen: React.FC<{ navigation: any }> = ({ navigation }) 
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingBottom: 32 },
+  content: { flexGrow: 1 },
   banner: {
-    backgroundColor: PALETTE.primary,
-    borderRadius: 16,
-    padding: 22,
+    borderRadius: RADII.xl,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
     alignItems: 'center',
     marginBottom: 18,
   },
-  bannerTitle: { color: '#FFFFFF', fontWeight: '700', marginTop: 10, textAlign: 'center' },
-  bannerSub: { color: 'rgba(255,255,255,0.9)', textAlign: 'center', marginTop: 6 },
-  bannerUniv: { color: 'rgba(255,255,255,0.75)', textAlign: 'center', marginTop: 4 },
-  card: { borderRadius: 12, borderWidth: 1, borderColor: PALETTE.border },
-  cardRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  emblemBox: {
+    width: 60,
+    height: 60,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerTitle: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  bannerSub: {
+    color: 'rgba(255,255,255,0.95)',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 6,
+  },
+  bannerLocation: {
+    color: 'rgba(255,255,255,0.82)',
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  univPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: RADII.md,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    maxWidth: 720,
+  },
+  bannerUniv: {
+    color: 'rgba(255,255,255,0.9)',
+    textAlign: 'center',
+    flexShrink: 1,
+    lineHeight: 16,
+  },
+  sectionHeading: {
+    fontWeight: '700',
+    marginBottom: 10,
+  },
+  gridSection: {
+    marginBottom: 16,
+  },
+  ctaGrid: {
+    marginBottom: 12,
+  },
+  card: {
+    flex: 1,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+  },
+  cardBody: {
+    gap: 10,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   iconBox: {
     width: 44,
     height: 44,
     borderRadius: 10,
-    backgroundColor: '#EBF1F8',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    flexShrink: 0,
   },
-  cardText: { flex: 1 },
-  actions: { marginTop: 12, gap: 10, maxWidth: 460, width: '100%', alignSelf: 'center' },
-  btn: { borderRadius: 10, paddingVertical: 4 },
-  disclaimer: { textAlign: 'center', marginTop: 18, lineHeight: 16 },
+  cardTitle: {
+    flex: 1,
+    minWidth: 0,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
+  cardDesc: {
+    lineHeight: 20,
+  },
+  ctaCardBody: {
+    gap: 12,
+    justifyContent: 'space-between',
+    flex: 1,
+  },
+  ctaHeaderText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  ctaTitle: {
+    fontWeight: '700',
+  },
+  ctaDesc: {
+    lineHeight: 19,
+  },
+  regButtons: {
+    gap: 8,
+  },
+  btn: {
+    borderRadius: 10,
+    paddingVertical: 2,
+  },
+  disclaimer: {
+    textAlign: 'center',
+    marginTop: 12,
+    lineHeight: 17,
+    paddingHorizontal: 8,
+  },
 });

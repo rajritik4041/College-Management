@@ -1,4 +1,9 @@
 {
   "name": "MCAETAcademicPortal",
-  "displayName": "MCAETAcademicPortal"
+  "displayName": "MCAETAcademicPortal",
+  "extra": {
+    "eas": {
+      "projectId": "0ae7c10e-2c95-43eb-9efb-87aa8df321c9"
+    }
+  }
 }

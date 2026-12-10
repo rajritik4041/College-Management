@@ -1,18 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
-import { FormSectionCard, ResponsiveContainer } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  SubItemCard,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { documentApi, scholarshipApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useT } from '../../store/i18nStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { ScholarshipItem } from '../../types';
 import { pickDocumentFile } from '../../utils/filePicker';
 
 export const ScholarshipsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const { t, tErr } = useT();
   const [items, setItems] = useState<ScholarshipItem[]>([]);
   const [statementMap, setStatementMap] = useState<Record<string, string>>({});
@@ -81,19 +87,23 @@ export const ScholarshipsScreen: React.FC<{ navigation: any }> = ({ navigation }
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title={t('sch.title')} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} rightActionIcon="refresh" onRightAction={loadData} />
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppHeader
+        title={t('sch.title')}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+        rightActionIcon="refresh"
+        onRightAction={loadData}
+      />
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} />}
-      >
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} />}>
         <ResponsiveContainer size="medium">
           {err ? <HelperText type="error" visible>{err}</HelperText> : null}
-          {msg ? <HelperText type="info" visible style={{ color: PALETTE.success }}>{msg}</HelperText> : null}
+          {msg ? <HelperText type="info" visible style={{ color: colors.success }}>{msg}</HelperText> : null}
 
           {items.length === 0 ? (
             <FormSectionCard title={t('sch.title')}>
-              <Text style={styles.muted}>{t('common.noData')}</Text>
+              <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.noData')}</Text>
             </FormSectionCard>
           ) : (
             items.map(sch => {
@@ -105,36 +115,36 @@ export const ScholarshipsScreen: React.FC<{ navigation: any }> = ({ navigation }
                     <Chip compact>Min CGPA: {sch.min_cgpa}</Chip>
                     <Chip compact>{sch.status}</Chip>
                   </View>
-                  <Text style={styles.desc}>{sch.description}</Text>
-                  <Text style={styles.meta}>Criteria: {sch.eligibility_criteria}</Text>
+                  <Text style={[styles.desc, { color: colors.textMain }]}>{sch.description}</Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>Criteria: {sch.eligibility_criteria}</Text>
                   {sch.required_documents?.length ? (
-                    <Text style={styles.meta}>Required Docs: {sch.required_documents.join(', ')}</Text>
+                    <Text style={[styles.meta, { color: colors.textSecondary }]}>Required Docs: {sch.required_documents.join(', ')}</Text>
                   ) : null}
 
                   {adv ? (
-                    <View style={styles.advBox}>
-                      <Text style={styles.advTitle}>{t('sch.advisoryNote')}</Text>
-                      <Text style={styles.meta}>
+                    <View style={[styles.advBox, { backgroundColor: colors.warningSoft, borderColor: colors.warningBorder }]}>
+                      <Text style={[styles.advTitle, { color: colors.warning }]}>{t('sch.advisoryNote')}</Text>
+                      <Text style={[styles.meta, { color: colors.textMain }]}>
                         Profile Complete: {adv.profile_verified_complete ? 'Yes' : 'Incomplete (Manual verification required)'}
                         {adv.current_cgpa != null ? ` • CGPA: ${adv.current_cgpa}` : ''}
                       </Text>
                       {adv.advisory_notes?.map((note, idx) => (
-                        <Text key={idx} style={styles.advWarn}>• {note}</Text>
+                        <Text key={idx} style={[styles.advWarn, { color: colors.warning }]}>• {note}</Text>
                       ))}
                     </View>
                   ) : null}
 
                   {app ? (
-                    <View style={styles.appBox}>
+                    <SubItemCard style={styles.appBox}>
                       <View style={styles.rowBetween}>
-                        <Text style={{ fontWeight: '700' }}>Application Submitted</Text>
+                        <Text style={[styles.bold, { color: colors.textMain }]}>Application Submitted</Text>
                         <StatusBadge status={app.status} />
                       </View>
-                      {app.rejection_reason ? <Text style={{ color: PALETTE.error, marginTop: 4 }}>Reason: {app.rejection_reason}</Text> : null}
-                      {app.remarks ? <Text style={styles.meta}>Remarks: {app.remarks}</Text> : null}
-                    </View>
+                      {app.rejection_reason ? <Text style={[styles.rejText, { color: colors.error }]}>Reason: {app.rejection_reason}</Text> : null}
+                      {app.remarks ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Remarks: {app.remarks}</Text> : null}
+                    </SubItemCard>
                   ) : (
-                    <View style={{ marginTop: 10, gap: 8 }}>
+                    <View style={styles.applyForm}>
                       <TextInput
                         mode="outlined"
                         label="Annual Family Income (INR, optional)"
@@ -154,10 +164,11 @@ export const ScholarshipsScreen: React.FC<{ navigation: any }> = ({ navigation }
                         </Button>
                         <Button
                           mode="contained"
+                          buttonColor={colors.primary}
+                          textColor="#FFFFFF"
                           loading={applyingId === sch.id}
                           disabled={applyingId === sch.id}
-                          onPress={() => applyNow(sch.id)}
-                        >
+                          onPress={() => applyNow(sch.id)}>
                           {t('sch.applyNow')}
                         </Button>
                       </View>
@@ -175,14 +186,16 @@ export const ScholarshipsScreen: React.FC<{ navigation: any }> = ({ navigation }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 32 },
-  muted: { color: PALETTE.textSecondary, textAlign: 'center', marginVertical: 12 },
+  muted: { textAlign: 'center', marginVertical: 12 },
   chipRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 6 },
-  desc: { fontSize: 13.5, color: PALETTE.textMain, marginBottom: 4 },
-  meta: { color: PALETTE.textSecondary, fontSize: 12.5, marginTop: 2 },
-  advBox: { backgroundColor: '#FFFBEB', borderRadius: 8, padding: 10, marginTop: 8, borderWidth: 1, borderColor: '#FDE68A' },
-  advTitle: { fontWeight: '700', color: '#92400E', fontSize: 12.5 },
-  advWarn: { color: '#B45309', fontSize: 12, marginTop: 2 },
-  appBox: { backgroundColor: '#F8FAFC', borderRadius: 8, padding: 10, marginTop: 8, borderWidth: 1, borderColor: '#E2E8F0' },
+  desc: { fontSize: 13.5, marginBottom: 4 },
+  meta: { fontSize: 12.5, marginTop: 2 },
+  advBox: { borderRadius: 8, padding: 10, marginTop: 8, borderWidth: 1, gap: 2 },
+  advTitle: { fontWeight: '700', fontSize: 12.5 },
+  advWarn: { fontSize: 12, marginTop: 2 },
+  appBox: { marginTop: 10, marginBottom: 0 },
+  applyForm: { marginTop: 10, gap: 8 },
+  bold: { fontWeight: '700', flex: 1, minWidth: 150 },
+  rejText: { marginTop: 4 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
 });

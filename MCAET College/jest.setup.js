@@ -1,3 +1,4 @@
+/* eslint-env jest */
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WhenUnlockedThisDeviceOnly' },
   setGenericPassword: jest.fn(async () => true),
@@ -20,6 +21,8 @@ jest.mock('react-native-image-picker', () => ({
 jest.mock('@react-native-documents/picker', () => ({
   pick: jest.fn(async () => []),
   types: { pdf: 'application/pdf', images: 'image/*' },
+  errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
+  isErrorWithCode: err => Boolean(err && typeof err.code === 'string'),
 }));
 
 jest.mock('react-native-safe-area-context', () => {

@@ -1,18 +1,28 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, HelperText, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
-import { ConfirmDialog, FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  ConfirmDialog,
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  StatKpiCard,
+  SubItemCard,
+  SwitchRow,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { adminApi, documentApi, systemOpsApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useT } from '../../store/i18nStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { BackupLogItem } from '../../types';
 import { triggerBinaryFileDownload } from '../../utils/downloadHelper';
 import { pickPhotoFile } from '../../utils/filePicker';
 
 export const AdminSystemBackupScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const { t, tErr } = useT();
   const [health, setHealth] = useState<any>(null);
   const [backups, setBackups] = useState<BackupLogItem[]>([]);
@@ -55,7 +65,7 @@ export const AdminSystemBackupScreen: React.FC<{ navigation: any }> = ({ navigat
   }, [loadAll]);
 
   const toggleSetting = async (key: string) => {
-    const nextVal = !Boolean(settingsMap[key]);
+    const nextVal = !settingsMap[key];
     setErr('');
     try {
       await adminApi.updateSetting(key, nextVal);
@@ -140,26 +150,48 @@ export const AdminSystemBackupScreen: React.FC<{ navigation: any }> = ({ navigat
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title={t('backup.title')} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} rightActionIcon="refresh" onRightAction={loadAll} />
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppHeader
+        title={t('backup.title')}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+        rightActionIcon="refresh"
+        onRightAction={loadAll}
+      />
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadAll(); }} />}
-      >
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadAll(); }} />}>
         <ResponsiveContainer size="medium">
           {err ? <HelperText type="error" visible>{err}</HelperText> : null}
-          {msg ? <HelperText type="info" visible style={{ color: PALETTE.success }}>{msg}</HelperText> : null}
+          {msg ? <HelperText type="info" visible style={{ color: colors.success }}>{msg}</HelperText> : null}
 
           <FormSectionCard title={t('backup.healthMetrics')}>
             {health ? (
               <>
-                <ResponsiveGrid columns={4}>
-                  <Chip icon={health.database_connected ? 'check-circle' : 'alert'}>
-                    MongoDB: {health.database_connected ? `OK (${health.database_latency_ms} ms)` : 'Down'}
-                  </Chip>
-                  <Chip>Cloudinary: {health.integrations?.cloudinary_configured ? 'Active' : 'Stub'}</Chip>
-                  <Chip>Resend Email: {health.integrations?.resend_email_configured ? 'Active' : 'Stub'}</Chip>
-                  <Chip>Users: {health.collection_counts?.users ?? 0}</Chip>
+                <ResponsiveGrid columns={4} minItemWidth={145}>
+                  <StatKpiCard
+                    label="MongoDB Status"
+                    value={health.database_connected ? `${health.database_latency_ms} ms` : 'Down'}
+                    icon={health.database_connected ? 'database-check' : 'database-alert'}
+                    accentColor={health.database_connected ? colors.success : colors.error}
+                  />
+                  <StatKpiCard
+                    label="Cloudinary"
+                    value={health.integrations?.cloudinary_configured ? 'Active' : 'Stub'}
+                    icon="cloud-check-outline"
+                    accentColor={health.integrations?.cloudinary_configured ? colors.success : colors.warning}
+                  />
+                  <StatKpiCard
+                    label="Resend Email"
+                    value={health.integrations?.resend_email_configured ? 'Active' : 'Stub'}
+                    icon="email-check-outline"
+                    accentColor={health.integrations?.resend_email_configured ? colors.success : colors.warning}
+                  />
+                  <StatKpiCard
+                    label="Registered Users"
+                    value={health.collection_counts?.users ?? 0}
+                    icon="account-group-outline"
+                    accentColor={colors.primary}
+                  />
                 </ResponsiveGrid>
                 <View style={styles.chipRow}>
                   {Object.entries(health.collection_counts || {}).map(([col, cnt]) => (
@@ -168,25 +200,21 @@ export const AdminSystemBackupScreen: React.FC<{ navigation: any }> = ({ navigat
                 </View>
               </>
             ) : (
-              <Text style={styles.muted}>{t('common.loading')}</Text>
+              <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.loading')}</Text>
             )}
           </FormSectionCard>
 
           <FormSectionCard title="Institutional Rules & Retention Settings">
-            <View style={styles.switchRow}>
-              <Text>Require Admin Approval for Students</Text>
-              <Switch
-                value={Boolean(settingsMap.require_admin_approval_for_student)}
-                onValueChange={() => toggleSetting('require_admin_approval_for_student')}
-              />
-            </View>
-            <View style={styles.switchRow}>
-              <Text>Require Admin Approval for Faculty</Text>
-              <Switch
-                value={Boolean(settingsMap.require_admin_approval_for_faculty)}
-                onValueChange={() => toggleSetting('require_admin_approval_for_faculty')}
-              />
-            </View>
+            <SwitchRow
+              label="Require Admin Approval for Students"
+              value={Boolean(settingsMap.require_admin_approval_for_student)}
+              onValueChange={() => toggleSetting('require_admin_approval_for_student')}
+            />
+            <SwitchRow
+              label="Require Admin Approval for Faculty"
+              value={Boolean(settingsMap.require_admin_approval_for_faculty)}
+              onValueChange={() => toggleSetting('require_admin_approval_for_faculty')}
+            />
             <View style={styles.rowGap}>
               <TextInput
                 mode="outlined"
@@ -194,11 +222,11 @@ export const AdminSystemBackupScreen: React.FC<{ navigation: any }> = ({ navigat
                 keyboardType="numeric"
                 value={retentionDays}
                 onChangeText={setRetentionDays}
-                style={{ flex: 1 }}
+                style={styles.retentionInput}
               />
               <Button mode="contained-tonal" onPress={saveRetention}>{t('common.save')}</Button>
             </View>
-            <Button mode="outlined" icon="image" style={{ marginTop: 10 }} onPress={uploadCollegeLogo}>
+            <Button mode="outlined" icon="image" style={styles.logoBtn} onPress={uploadCollegeLogo}>
               {settingsMap.college_logo_doc_id ? 'Update Official College Logo' : 'Upload Official College Logo'}
             </Button>
           </FormSectionCard>
@@ -207,20 +235,19 @@ export const AdminSystemBackupScreen: React.FC<{ navigation: any }> = ({ navigat
             title="Private Admin Database Backups"
             subtitle="Stored outside public endpoints with SHA-256 verification and audit trail."
             rightElement={
-              <Button mode="contained" loading={creatingBackup} disabled={creatingBackup} onPress={createBackup}>
+              <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={creatingBackup} disabled={creatingBackup} onPress={createBackup}>
                 {t('backup.createNow')}
               </Button>
-            }
-          >
+            }>
             {backups.length === 0 ? (
-              <Text style={styles.muted}>{t('common.noData')}</Text>
+              <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.noData')}</Text>
             ) : (
               backups.map(b => (
-                <View key={b.id} style={styles.itemCard}>
-                  <Text style={styles.bold}>{b.filename}</Text>
-                  <Text style={styles.meta}>Size: {b.file_size_bytes} bytes • Restores: {b.restore_count}</Text>
-                  <Text style={styles.meta} numberOfLines={1}>SHA-256: {b.sha256_checksum}</Text>
-                  <View style={[styles.rowGap, { marginTop: 8 }]}>
+                <SubItemCard key={b.id}>
+                  <Text style={[styles.bold, { color: colors.textMain }]}>{b.filename}</Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>Size: {b.file_size_bytes} bytes • Restores: {b.restore_count}</Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]} numberOfLines={1}>SHA-256: {b.sha256_checksum}</Text>
+                  <View style={styles.rowGap}>
                     <Button mode="outlined" icon="download" onPress={() => downloadBackup(b)}>
                       {t('common.download')}
                     </Button>
@@ -228,7 +255,7 @@ export const AdminSystemBackupScreen: React.FC<{ navigation: any }> = ({ navigat
                       {t('backup.restore')}
                     </Button>
                   </View>
-                </View>
+                </SubItemCard>
               ))
             )}
           </FormSectionCard>
@@ -238,7 +265,7 @@ export const AdminSystemBackupScreen: React.FC<{ navigation: any }> = ({ navigat
             title="Confirm Database Restore"
             message={`Restore snapshot "${restoreTarget?.filename || ''}"? Archive SHA-256 checksum will be verified before restoring collections.`}
             confirmLabel="Verify & Restore"
-            confirmColor={PALETTE.error}
+            confirmColor={colors.error}
             loading={restoring}
             onConfirm={confirmRestore}
             onDismiss={() => setRestoreTarget(null)}
@@ -251,12 +278,11 @@ export const AdminSystemBackupScreen: React.FC<{ navigation: any }> = ({ navigat
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 32 },
-  chipRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 10 },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
-  rowGap: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' },
-  muted: { color: PALETTE.textSecondary, textAlign: 'center', marginVertical: 10 },
-  itemCard: { backgroundColor: '#F8FAFC', borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#E2E8F0' },
+  chipRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 12 },
+  rowGap: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' },
+  retentionInput: { flex: 1, minWidth: 160 },
+  logoBtn: { marginTop: 12 },
+  muted: { textAlign: 'center', marginVertical: 10 },
   bold: { fontWeight: '700' },
-  meta: { color: PALETTE.textSecondary, fontSize: 12, marginTop: 2 },
+  meta: { fontSize: 12, marginTop: 2 },
 });

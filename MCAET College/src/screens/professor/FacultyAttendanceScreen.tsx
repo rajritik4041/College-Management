@@ -1,18 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Dialog, HelperText, Portal, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Card, Dialog, HelperText, Portal, SegmentedButtons, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveTabBar,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { attendanceApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
-import { PALETTE } from '../../theme/theme';
+import { RADII, useAppColors } from '../../theme/theme';
 import type { AttendanceRosterStudent } from '../../types';
 
 export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const catalog = useAuthStore(s => s.catalog);
   const loadCatalog = useAuthStore(s => s.loadCatalog);
 
@@ -30,7 +37,6 @@ export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigat
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Edit existing attendance dialog
   const [editStudent, setEditStudent] = useState<AttendanceRosterStudent | null>(null);
   const [editStatus, setEditStatus] = useState<'present' | 'absent'>('present');
   const [editReason, setEditReason] = useState('');
@@ -137,14 +143,14 @@ export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigat
   const unmarkedCount = roster.filter(s => !s.existing_record_id).length;
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader title="Mark Subject Attendance" onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="wide">
           <FormSectionCard
             title="1. Select Assigned Class & Subject"
             subtitle="Only approved students within your assigned department, programme, and section load here.">
-            <ResponsiveGrid columns={3}>
+            <ResponsiveGrid columns={3} minItemWidth={225}>
               <OptionSelector label="Department" value={dept} options={deptOptions} onSelect={setDept} />
               <OptionSelector label="Programme" value={prog} options={progOptions} onSelect={setProg} />
               <OptionSelector
@@ -167,14 +173,15 @@ export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigat
             <Button
               mode="contained"
               icon="account-search"
-              buttonColor={PALETTE.primary}
+              buttonColor={colors.primary}
+              textColor="#FFFFFF"
               loading={loadingRoster}
               onPress={loadRoster}
-              style={{ marginTop: 12 }}>
+              style={styles.loadBtn}>
               Load Class Roster
             </Button>
             {err ? <HelperText type="error">{err}</HelperText> : null}
-            {msg ? <Text style={{ color: PALETTE.success, fontWeight: '600', marginTop: 6 }}>{msg}</Text> : null}
+            {msg ? <Text style={[styles.successMsg, { color: colors.success }]}>{msg}</Text> : null}
           </FormSectionCard>
 
           {roster.length > 0 && (
@@ -182,14 +189,14 @@ export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigat
               title={`2. Class Roster (${roster.length} Students)`}
               subtitle="Toggle Present / Absent for unmarked students, or audit-edit existing entries.">
               {roster.map(st => (
-                <Card key={st.student_id} style={[styles.rowCard, { backgroundColor: theme.colors.background }]}>
+                <Card key={st.student_id} style={[styles.rowCard, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
                   <Card.Content style={styles.stRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text variant="titleSmall" style={{ fontWeight: '700' }}>{st.full_name}</Text>
-                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{st.enrollment_number}</Text>
+                    <View style={styles.stInfo}>
+                      <Text variant="titleSmall" style={[styles.stName, { color: colors.textMain }]}>{st.full_name}</Text>
+                      <Text variant="bodySmall" style={{ color: colors.textSecondary }}>{st.enrollment_number}</Text>
                     </View>
                     {st.existing_record_id ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <View style={styles.existingActions}>
                         <StatusBadge status={st.existing_status === 'present' ? 'approved' : 'rejected'} />
                         <Button
                           compact
@@ -203,14 +210,14 @@ export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigat
                         </Button>
                       </View>
                     ) : (
-                      <SegmentedButtons
+                      <ResponsiveTabBar
                         value={marks[st.student_id] || 'present'}
                         onValueChange={v => setMarks(prev => ({ ...prev, [st.student_id]: v as 'present' | 'absent' }))}
-                        buttons={[
+                        options={[
                           { value: 'present', label: 'Present' },
                           { value: 'absent', label: 'Absent' },
                         ]}
-                        style={{ minWidth: 190 }}
+                        style={styles.attToggle}
                       />
                     )}
                   </Card.Content>
@@ -221,11 +228,12 @@ export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigat
                 <Button
                   mode="contained"
                   icon="check-circle-outline"
-                  buttonColor={PALETTE.success}
+                  buttonColor={colors.success}
+                  textColor="#FFFFFF"
                   loading={submitting}
                   disabled={submitting}
                   onPress={handleMarkAllUnrecorded}
-                  style={{ marginTop: 10 }}>
+                  style={styles.submitBtn}>
                   Submit Attendance ({unmarkedCount} Student{unmarkedCount === 1 ? '' : 's'})
                 </Button>
               )}
@@ -235,10 +243,10 @@ export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigat
       </ScrollView>
 
       <Portal>
-        <Dialog visible={Boolean(editStudent)} onDismiss={() => setEditStudent(null)} style={{ maxWidth: 460, alignSelf: 'center', width: '92%' }}>
-          <Dialog.Title>Update Attendance (Audit Logged)</Dialog.Title>
-          <Dialog.Content style={{ gap: 10 }}>
-            <Text variant="bodyMedium">{editStudent?.full_name} ({editStudent?.enrollment_number})</Text>
+        <Dialog visible={Boolean(editStudent)} onDismiss={() => setEditStudent(null)} style={styles.dialog}>
+          <Dialog.Title style={{ color: colors.primary, fontWeight: '700' }}>Update Attendance (Audit Logged)</Dialog.Title>
+          <Dialog.Content style={styles.dialogBody}>
+            <Text variant="bodyMedium" style={{ color: colors.textMain }}>{editStudent?.full_name} ({editStudent?.enrollment_number})</Text>
             <SegmentedButtons
               value={editStatus}
               onValueChange={v => setEditStatus(v as 'present' | 'absent')}
@@ -257,7 +265,7 @@ export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigat
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setEditStudent(null)}>Cancel</Button>
-            <Button mode="contained" buttonColor={PALETTE.primary} loading={savingEdit} onPress={handleSaveEdit}>
+            <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={savingEdit} onPress={handleSaveEdit}>
               Save Audit Update
             </Button>
           </Dialog.Actions>
@@ -269,6 +277,15 @@ export const FacultyAttendanceScreen: React.FC<{ navigation: any }> = ({ navigat
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  rowCard: { borderRadius: 10, borderWidth: 1, borderColor: PALETTE.border, marginBottom: 8 },
+  loadBtn: { marginTop: 12 },
+  successMsg: { fontWeight: '600', marginTop: 6 },
+  rowCard: { borderRadius: RADII.sm + 2, borderWidth: 1, marginBottom: 8 },
   stRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+  stInfo: { flex: 1, minWidth: 160 },
+  stName: { fontWeight: '700' },
+  existingActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  attToggle: { minWidth: 170, marginBottom: 0 },
+  submitBtn: { marginTop: 10 },
+  dialog: { maxWidth: 460, alignSelf: 'center', width: '92%' },
+  dialogBody: { gap: 10 },
 });

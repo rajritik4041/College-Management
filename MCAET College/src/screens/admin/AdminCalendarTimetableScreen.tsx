@@ -1,22 +1,28 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, HelperText, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Card, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveTabBar,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { calendarApi, timetableApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
-import { PALETTE } from '../../theme/theme';
+import { RADII, useAppColors } from '../../theme/theme';
 import type { CalendarEventItem, TimetableSlotItem } from '../../types';
 
 export const AdminCalendarTimetableScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const catalog = useAuthStore(s => s.catalog);
   const loadCatalog = useAuthStore(s => s.loadCatalog);
   const [tab, setTab] = useState<'calendar' | 'timetable'>('calendar');
 
-  // Calendar state
   const [events, setEvents] = useState<CalendarEventItem[]>([]);
   const [evTitle, setEvTitle] = useState('');
   const [evType, setEvType] = useState('examination');
@@ -27,7 +33,6 @@ export const AdminCalendarTimetableScreen: React.FC<{ navigation: any }> = ({ na
   const [evSem, setEvSem] = useState('');
   const [evDesc, setEvDesc] = useState('');
 
-  // Timetable state
   const [slots, setSlots] = useState<TimetableSlotItem[]>([]);
   const [facultyList, setFacultyList] = useState<any[]>([]);
   const [ttDept, setTtDept] = useState('CSE');
@@ -126,30 +131,29 @@ export const AdminCalendarTimetableScreen: React.FC<{ navigation: any }> = ({ na
   const facOptions = facultyList.map(f => ({ label: `${f.full_name} (${f.department_code})`, value: f.id }));
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader title="Calendar & Conflict-Free Timetable" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="wide">
-          <SegmentedButtons
+          <ResponsiveTabBar
             value={tab}
             onValueChange={v => {
               setErr('');
               setMsg('');
               setTab(v as 'calendar' | 'timetable');
             }}
-            buttons={[
+            options={[
               { value: 'calendar', label: 'Academic Calendar' },
               { value: 'timetable', label: 'Timetable Builder' },
             ]}
-            style={{ marginBottom: 14 }}
           />
           {err ? <HelperText type="error">{err}</HelperText> : null}
-          {msg ? <Text style={{ color: PALETTE.success, fontWeight: '600', marginBottom: 8 }}>{msg}</Text> : null}
+          {msg ? <Text style={[styles.successMsg, { color: colors.success }]}>{msg}</Text> : null}
 
           {tab === 'calendar' ? (
             <>
               <FormSectionCard title="Add Calendar Event" subtitle="Manage semester dates, exam schedules, practicals, holidays, and deadlines.">
-                <ResponsiveGrid columns={3}>
+                <ResponsiveGrid columns={3} minItemWidth={225}>
                   <TextInput mode="outlined" label="Event Title *" value={evTitle} onChangeText={setEvTitle} />
                   <OptionSelector
                     label="Event Type"
@@ -171,23 +175,23 @@ export const AdminCalendarTimetableScreen: React.FC<{ navigation: any }> = ({ na
                   <OptionSelector label="Department (Optional)" value={evDept} options={deptOptions} onSelect={setEvDept} />
                   <TextInput mode="outlined" label="Semester (Optional 1-8)" value={evSem} onChangeText={setEvSem} keyboardType="numeric" />
                 </ResponsiveGrid>
-                <TextInput mode="outlined" label="Description" value={evDesc} onChangeText={setEvDesc} multiline style={{ marginTop: 10 }} />
-                <Button mode="contained" buttonColor={PALETTE.primary} onPress={handleAddEvent} style={{ marginTop: 12 }}>
+                <TextInput mode="outlined" label="Description" value={evDesc} onChangeText={setEvDesc} multiline style={styles.descInput} />
+                <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" onPress={handleAddEvent} style={styles.submitBtn}>
                   Add Calendar Event
                 </Button>
               </FormSectionCard>
 
               <FormSectionCard title={`Scheduled Events (${events.length})`}>
                 {events.map(ev => (
-                  <Card key={ev.id} style={[styles.card, { backgroundColor: theme.colors.background }]}>
+                  <Card key={ev.id} style={[styles.card, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
                     <Card.Content style={styles.row}>
-                      <View style={{ flex: 1 }}>
-                        <Text variant="titleSmall" style={{ fontWeight: '700' }}>{ev.title}</Text>
-                        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      <View style={styles.infoWrap}>
+                        <Text variant="titleSmall" style={[styles.itemTitle, { color: colors.textMain }]}>{ev.title}</Text>
+                        <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
                           {ev.event_type.replace(/_/g, ' ').toUpperCase()} • {ev.start_date} → {ev.end_date} ({ev.academic_session})
                         </Text>
                       </View>
-                      <Button compact textColor={PALETTE.error} onPress={() => calendarApi.remove(ev.id).then(loadAll)}>
+                      <Button compact textColor={colors.error} onPress={() => calendarApi.remove(ev.id).then(loadAll)}>
                         Delete
                       </Button>
                     </Card.Content>
@@ -200,7 +204,7 @@ export const AdminCalendarTimetableScreen: React.FC<{ navigation: any }> = ({ na
               <FormSectionCard
                 title="Schedule Timetable Slot"
                 subtitle="System enforces strict Faculty, Classroom, and Student Section overlap prevention.">
-                <ResponsiveGrid columns={3}>
+                <ResponsiveGrid columns={3} minItemWidth={225}>
                   <OptionSelector label="Department" value={ttDept} options={ttDeptOpts} onSelect={setTtDept} />
                   <OptionSelector label="Programme" value={ttProg} options={ttProgOpts} onSelect={setTtProg} />
                   <OptionSelector
@@ -229,24 +233,24 @@ export const AdminCalendarTimetableScreen: React.FC<{ navigation: any }> = ({ na
                   <TextInput mode="outlined" label="Start Time (HH:MM)" value={ttStart} onChangeText={setTtStart} />
                   <TextInput mode="outlined" label="End Time (HH:MM)" value={ttEnd} onChangeText={setTtEnd} />
                 </ResponsiveGrid>
-                <Button mode="contained" buttonColor={PALETTE.primary} onPress={handleAddSlot} style={{ marginTop: 12 }}>
+                <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" onPress={handleAddSlot} style={styles.submitBtn}>
                   Add Timetable Slot
                 </Button>
               </FormSectionCard>
 
               <FormSectionCard title={`Active Timetable Slots (${slots.length})`}>
                 {slots.map(s => (
-                  <Card key={s.id} style={[styles.card, { backgroundColor: theme.colors.background }]}>
+                  <Card key={s.id} style={[styles.card, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
                     <Card.Content style={styles.row}>
-                      <View style={{ flex: 1 }}>
-                        <Text variant="titleSmall" style={{ fontWeight: '700' }}>
+                      <View style={styles.infoWrap}>
+                        <Text variant="titleSmall" style={[styles.itemTitle, { color: colors.textMain }]}>
                           {s.day_of_week} {s.start_time}-{s.end_time} • {s.subject_code}: {s.subject_name}
                         </Text>
-                        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                        <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
                           {s.department_code} • Sem {s.semester_number} • Sec {s.section_name} • Room {s.classroom} • {s.faculty_name}
                         </Text>
                       </View>
-                      <Button compact textColor={PALETTE.error} onPress={() => timetableApi.remove(s.id).then(loadAll)}>
+                      <Button compact textColor={colors.error} onPress={() => timetableApi.remove(s.id).then(loadAll)}>
                         Remove
                       </Button>
                     </Card.Content>
@@ -263,6 +267,11 @@ export const AdminCalendarTimetableScreen: React.FC<{ navigation: any }> = ({ na
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  card: { borderRadius: 10, borderWidth: 1, borderColor: PALETTE.border, marginBottom: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  successMsg: { fontWeight: '600', marginBottom: 8 },
+  descInput: { marginTop: 10 },
+  submitBtn: { marginTop: 12 },
+  card: { borderRadius: RADII.sm + 2, borderWidth: 1, marginBottom: 8 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  infoWrap: { flex: 1, minWidth: 180 },
+  itemTitle: { fontWeight: '700' },
 });

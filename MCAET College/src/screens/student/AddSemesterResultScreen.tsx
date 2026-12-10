@@ -1,12 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, Divider, HelperText, ProgressBar, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, Divider, HelperText, ProgressBar, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { academicApi, documentApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { AcademicDocument } from '../../types';
 import { pickDocumentFile, pickPhotoFile, PickedFile } from '../../utils/filePicker';
 
@@ -23,7 +28,8 @@ export const AddSemesterResultScreen: React.FC<{ navigation: any; route?: any }>
   navigation,
   route,
 }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [semesterNumber, setSemesterNumber] = useState(
     String(route?.params?.defaultSemester || 1),
   );
@@ -132,14 +138,14 @@ export const AddSemesterResultScreen: React.FC<{ navigation: any; route?: any }>
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader title="Submit Semester Result" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="medium">
           <FormSectionCard
             title="Semester Metadata & Scores"
             subtitle="Each semester has an independent academic record. Verified records lock against direct tampering.">
-            <ResponsiveGrid>
+            <ResponsiveGrid minItemWidth={225}>
               <TextInput
                 mode="outlined"
                 label="Semester Number (1-8)"
@@ -186,7 +192,7 @@ export const AddSemesterResultScreen: React.FC<{ navigation: any; route?: any }>
               />
             </ResponsiveGrid>
 
-            <View style={{ marginTop: 10 }}>
+            <View style={styles.statusWrap}>
               <OptionSelector
                 label="Result Status"
                 value={resultStatus}
@@ -207,8 +213,8 @@ export const AddSemesterResultScreen: React.FC<{ navigation: any; route?: any }>
             title={`Semester ${semesterNumber || '?'} Mandatory Marksheet *`}
             subtitle="Every semester result MUST be backed by an uploaded original marksheet (PDF, JPG, or PNG, max 5 MB).">
             {marksheetDocs.length > 0 && (
-              <View style={{ marginBottom: 12 }}>
-                <Text variant="labelLarge" style={{ color: PALETTE.primary, marginBottom: 6 }}>
+              <View style={styles.docsSelectBlock}>
+                <Text variant="labelLarge" style={[styles.labelHead, { color: colors.primary }]}>
                   Select Uploaded Semester Marksheet:
                 </Text>
                 <View style={styles.chipRow}>
@@ -225,11 +231,11 @@ export const AddSemesterResultScreen: React.FC<{ navigation: any; route?: any }>
               </View>
             )}
 
-            <Divider style={{ marginVertical: 8 }} />
-            <Text variant="labelLarge" style={{ color: PALETTE.primary, marginBottom: 8 }}>
+            <Divider style={styles.divider} />
+            <Text variant="labelLarge" style={[styles.labelHead, { color: colors.primary }]}>
               Or Upload New Semester {semesterNumber || '?'} Marksheet Now:
             </Text>
-            <ResponsiveGrid columns={3}>
+            <ResponsiveGrid columns={3} minItemWidth={195}>
               <Button
                 mode="outlined"
                 icon="image-outline"
@@ -250,20 +256,21 @@ export const AddSemesterResultScreen: React.FC<{ navigation: any; route?: any }>
               </Button>
               <Button
                 mode="contained"
-                buttonColor={PALETTE.secondary}
+                buttonColor={colors.secondary}
+                textColor="#FFFFFF"
                 loading={uploadingMarksheet}
                 disabled={uploadingMarksheet || !pickedFile}
                 onPress={handleUploadMarksheetNow}>
-                Upload & Attach
+                Upload &amp; Attach
               </Button>
             </ResponsiveGrid>
             {pickedFile ? (
-              <Text variant="bodySmall" style={{ marginTop: 6, fontWeight: '600', color: PALETTE.accent }}>
+              <Text variant="bodySmall" style={[styles.pickedText, { color: colors.accent }]}>
                 Ready to upload: {pickedFile.name}
               </Text>
             ) : null}
             {uploadingMarksheet ? (
-              <ProgressBar progress={uploadProgress} color={PALETTE.accent} style={{ height: 6, marginTop: 8 }} />
+              <ProgressBar progress={uploadProgress} color={colors.accent} style={styles.progBar} />
             ) : null}
           </FormSectionCard>
 
@@ -285,21 +292,21 @@ export const AddSemesterResultScreen: React.FC<{ navigation: any; route?: any }>
               </Button>
             }>
             {subjects.map((sub, idx) => (
-              <View key={idx} style={styles.subBox}>
+              <View key={idx} style={[styles.subBox, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}>
                 <View style={styles.subHeader}>
-                  <Text variant="labelLarge" style={{ color: PALETTE.primary, fontWeight: '700' }}>
+                  <Text variant="labelLarge" style={[styles.subLabel, { color: colors.primary }]}>
                     Subject {idx + 1}
                   </Text>
                   {subjects.length > 1 && (
                     <Button
                       compact
-                      textColor={PALETTE.error}
+                      textColor={colors.error}
                       onPress={() => setSubjects(prev => prev.filter((_, i) => i !== idx))}>
                       Remove
                     </Button>
                   )}
                 </View>
-                <ResponsiveGrid>
+                <ResponsiveGrid minItemWidth={210}>
                   <TextInput
                     mode="outlined"
                     label="Subject Name"
@@ -347,7 +354,8 @@ export const AddSemesterResultScreen: React.FC<{ navigation: any; route?: any }>
 
             <Button
               mode="contained"
-              buttonColor={PALETTE.primary}
+              buttonColor={colors.primary}
+              textColor="#FFFFFF"
               loading={saving}
               disabled={saving}
               onPress={handleSubmit}
@@ -363,13 +371,17 @@ export const AddSemesterResultScreen: React.FC<{ navigation: any; route?: any }>
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingBottom: 32 },
+  statusWrap: { marginTop: 10 },
+  docsSelectBlock: { marginBottom: 12 },
+  labelHead: { marginBottom: 8, fontWeight: '700' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  divider: { marginVertical: 8 },
+  pickedText: { marginTop: 6, fontWeight: '600' },
+  progBar: { height: 6, marginTop: 8 },
   subBox: {
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: PALETTE.border,
     marginBottom: 12,
     gap: 8,
   },
@@ -378,5 +390,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  subLabel: { fontWeight: '700' },
   btn: { marginTop: 10, borderRadius: 10, paddingVertical: 4 },
 });

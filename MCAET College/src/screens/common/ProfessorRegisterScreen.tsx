@@ -1,23 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Button, Card, HelperText, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { FormInput } from '../../components/FormInput';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveTabBar,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { authApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import { professorRegisterSchema } from '../../validation/schemas';
 
 export const ProfessorRegisterScreen: React.FC<{ navigation: any; route?: any }> = ({
   navigation,
   route,
 }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const catalog = useAuthStore(s => s.catalog);
   const loadCatalog = useAuthStore(s => s.loadCatalog);
   const [mode, setMode] = useState<'register' | 'resubmit'>(
@@ -100,32 +107,33 @@ export const ProfessorRegisterScreen: React.FC<{ navigation: any; route?: any }>
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader
         title={mode === 'register' ? 'Faculty Registration' : 'Resubmit Faculty Application'}
         onBack={() => navigation.goBack()}
       />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="medium">
-          <SegmentedButtons
+          <ResponsiveTabBar
             value={mode}
             onValueChange={v => {
               setServerError('');
               setResubmitMsg('');
               setMode(v as 'register' | 'resubmit');
             }}
-            buttons={[
+            options={[
               { value: 'register', label: 'New Registration' },
               { value: 'resubmit', label: 'Resubmit Rejected' },
             ]}
-            style={{ marginBottom: 14 }}
           />
 
           {mode === 'register' ? (
             <FormSectionCard
               title="Professor Verification Registration"
               subtitle="Faculty accounts require email verification, Administrator approval, and department/section assignment before accessing student records.">
-              <ResponsiveGrid>
+              <ResponsiveGrid minItemWidth={235}>
                 <FormInput control={control} name="full_name" label="Full Name (with Title)" />
                 <FormInput
                   control={control}
@@ -153,7 +161,7 @@ export const ProfessorRegisterScreen: React.FC<{ navigation: any; route?: any }>
                 multiline
               />
 
-              <ResponsiveGrid>
+              <ResponsiveGrid minItemWidth={235}>
                 <FormInput control={control} name="password" label="Password" secureTextEntry />
                 <FormInput control={control} name="confirm_password" label="Confirm Password" secureTextEntry />
               </ResponsiveGrid>
@@ -162,19 +170,20 @@ export const ProfessorRegisterScreen: React.FC<{ navigation: any; route?: any }>
 
               <Button
                 mode="contained"
-                buttonColor={PALETTE.primary}
+                buttonColor={colors.primary}
+                textColor="#FFFFFF"
                 loading={isSubmitting}
                 disabled={isSubmitting}
                 onPress={() => handleSubmit(onSubmit)()}
                 style={styles.btn}>
-                Register Faculty & Send OTP
+                Register Faculty &amp; Send OTP
               </Button>
             </FormSectionCard>
           ) : (
             <FormSectionCard
               title="Correct & Resubmit Rejected Registration"
               subtitle="Enter your registered official email and password along with updated authorization/office order details.">
-              <ResponsiveGrid>
+              <ResponsiveGrid minItemWidth={235}>
                 <TextInput
                   mode="outlined"
                   label="Official Email"
@@ -232,12 +241,13 @@ export const ProfessorRegisterScreen: React.FC<{ navigation: any; route?: any }>
 
               {serverError ? <HelperText type="error">{serverError}</HelperText> : null}
               {resubmitMsg ? (
-                <Text style={{ color: PALETTE.success, fontWeight: '600', marginBottom: 10 }}>{resubmitMsg}</Text>
+                <Text style={[styles.successMsg, { color: colors.success }]}>{resubmitMsg}</Text>
               ) : null}
 
               <Button
                 mode="contained"
-                buttonColor={PALETTE.primary}
+                buttonColor={colors.primary}
+                textColor="#FFFFFF"
                 loading={resubmitLoading}
                 disabled={resubmitLoading}
                 onPress={onResubmit}
@@ -254,7 +264,7 @@ export const ProfessorRegisterScreen: React.FC<{ navigation: any; route?: any }>
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingBottom: 32 },
-  input: { marginBottom: 10 },
-  btn: { marginTop: 10, borderRadius: 10, paddingVertical: 4 },
+  input: { marginBottom: 6 },
+  btn: { marginTop: 10, borderRadius: 10, paddingVertical: 3 },
+  successMsg: { fontWeight: '600', marginBottom: 10 },
 });

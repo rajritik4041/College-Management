@@ -1,14 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  SubItemCard,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { scholarshipApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useT } from '../../store/i18nStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { ScholarshipItem } from '../../types';
 
 const STATUS_OPTS = [
@@ -18,7 +24,8 @@ const STATUS_OPTS = [
 ];
 
 export const AdminScholarshipsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const { t, tErr } = useT();
   const [scholarships, setScholarships] = useState<ScholarshipItem[]>([]);
   const [applications, setApplications] = useState<any[]>([]);
@@ -97,59 +104,67 @@ export const AdminScholarshipsScreen: React.FC<{ navigation: any }> = ({ navigat
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title={t('sch.title')} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} rightActionIcon="refresh" onRightAction={loadData} />
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppHeader
+        title={t('sch.title')}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+        rightActionIcon="refresh"
+        onRightAction={loadData}
+      />
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} />}
-      >
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} />}>
         <ResponsiveContainer size="medium">
           {err ? <HelperText type="error" visible>{err}</HelperText> : null}
-          {msg ? <HelperText type="info" visible style={{ color: PALETTE.success }}>{msg}</HelperText> : null}
+          {msg ? <HelperText type="info" visible style={{ color: colors.success }}>{msg}</HelperText> : null}
 
           <FormSectionCard title={t('sch.create')}>
-            <TextInput mode="outlined" label="Scholarship Title" value={title} onChangeText={setTitle} style={styles.input} />
-            <TextInput mode="outlined" label="Provider / Scheme" value={provider} onChangeText={setProvider} style={styles.input} />
-            <TextInput mode="outlined" label="Description" value={desc} onChangeText={setDesc} multiline numberOfLines={2} style={styles.input} />
-            <TextInput mode="outlined" label="Eligibility Criteria" value={criteria} onChangeText={setCriteria} style={styles.input} />
-            <TextInput mode="outlined" label="Required Documents (comma separated)" value={reqDocs} onChangeText={setReqDocs} style={styles.input} />
-            <TextInput mode="outlined" label="Opening Date (YYYY-MM-DD)" value={openDate} onChangeText={setOpenDate} style={styles.input} />
-            <TextInput mode="outlined" label="Closing Date (YYYY-MM-DD)" value={closeDate} onChangeText={setCloseDate} style={styles.input} />
-            <TextInput mode="outlined" label="Minimum CGPA" keyboardType="numeric" value={minCgpa} onChangeText={setMinCgpa} style={styles.input} />
-            <OptionSelector label="Status" value={statusVal} options={STATUS_OPTS} onSelect={setStatusVal} />
-            <Button mode="contained" onPress={createScholarship}>{t('sch.create')}</Button>
+            <ResponsiveGrid minItemWidth={225}>
+              <TextInput mode="outlined" label="Scholarship Title" value={title} onChangeText={setTitle} />
+              <TextInput mode="outlined" label="Provider / Scheme" value={provider} onChangeText={setProvider} />
+              <TextInput mode="outlined" label="Eligibility Criteria" value={criteria} onChangeText={setCriteria} />
+              <TextInput mode="outlined" label="Required Documents (comma separated)" value={reqDocs} onChangeText={setReqDocs} />
+              <TextInput mode="outlined" label="Opening Date (YYYY-MM-DD)" value={openDate} onChangeText={setOpenDate} />
+              <TextInput mode="outlined" label="Closing Date (YYYY-MM-DD)" value={closeDate} onChangeText={setCloseDate} />
+              <TextInput mode="outlined" label="Minimum CGPA" keyboardType="numeric" value={minCgpa} onChangeText={setMinCgpa} />
+              <OptionSelector label="Status" value={statusVal} options={STATUS_OPTS} onSelect={setStatusVal} />
+            </ResponsiveGrid>
+            <TextInput mode="outlined" label="Description" value={desc} onChangeText={setDesc} multiline numberOfLines={2} style={styles.descInput} />
+            <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" onPress={createScholarship} style={styles.submitBtn}>
+              {t('sch.create')}
+            </Button>
           </FormSectionCard>
 
           <FormSectionCard title={`Published & Draft Scholarships (${scholarships.length})`}>
             {scholarships.map(s => (
-              <View key={s.id} style={styles.itemCard}>
+              <SubItemCard key={s.id}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.bold}>{s.title}</Text>
+                  <Text style={[styles.bold, { color: colors.textMain }]}>{s.title}</Text>
                   <Chip compact>{s.status}</Chip>
                 </View>
-                <Text style={styles.meta}>{s.provider} • Closes: {s.closing_date}</Text>
-              </View>
+                <Text style={[styles.meta, { color: colors.textSecondary }]}>{s.provider} • Closes: {s.closing_date}</Text>
+              </SubItemCard>
             ))}
           </FormSectionCard>
 
           <FormSectionCard title={`Scholarship Applications (${applications.length})`}>
             {applications.length === 0 ? (
-              <Text style={styles.muted}>{t('common.noData')}</Text>
+              <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.noData')}</Text>
             ) : (
               applications.map(a => (
-                <View key={a.id} style={styles.itemCard}>
+                <SubItemCard key={a.id}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.bold}>{a.student_name || a.enrollment_number} — {a.scholarship_title || ''}</Text>
+                    <Text style={[styles.bold, { color: colors.textMain }]}>{a.student_name || a.enrollment_number} — {a.scholarship_title || ''}</Text>
                     <StatusBadge status={a.status} />
                   </View>
-                  {a.declared_family_income != null ? <Text style={styles.meta}>Declared Income: Rs {a.declared_family_income}</Text> : null}
-                  {a.statement ? <Text style={styles.meta}>Statement: {a.statement}</Text> : null}
-                  <TextInput mode="outlined" label={t('common.remarks')} value={remarksMap[a.id] || ''} onChangeText={v => setRemarksMap(p => ({ ...p, [a.id]: v }))} style={styles.input} />
+                  {a.declared_family_income != null ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Declared Income: Rs {a.declared_family_income}</Text> : null}
+                  {a.statement ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Statement: {a.statement}</Text> : null}
+                  <TextInput mode="outlined" label={t('common.remarks')} value={remarksMap[a.id] || ''} onChangeText={v => setRemarksMap(p => ({ ...p, [a.id]: v }))} style={styles.remarksInput} />
                   <View style={styles.rowGap}>
-                    <Button mode="contained" onPress={() => reviewApp(a.id, 'Approved')}>{t('common.approve')}</Button>
-                    <Button mode="outlined" textColor={PALETTE.error} onPress={() => reviewApp(a.id, 'Rejected')}>{t('common.reject')}</Button>
+                    <Button mode="contained" buttonColor={colors.success} textColor="#FFFFFF" onPress={() => reviewApp(a.id, 'Approved')}>{t('common.approve')}</Button>
+                    <Button mode="outlined" textColor={colors.error} onPress={() => reviewApp(a.id, 'Rejected')}>{t('common.reject')}</Button>
                   </View>
-                </View>
+                </SubItemCard>
               ))
             )}
           </FormSectionCard>
@@ -161,12 +176,12 @@ export const AdminScholarshipsScreen: React.FC<{ navigation: any }> = ({ navigat
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 32 },
-  input: { marginBottom: 8 },
-  muted: { color: PALETTE.textSecondary, textAlign: 'center', marginVertical: 10 },
-  itemCard: { backgroundColor: '#F8FAFC', borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#E2E8F0' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  bold: { fontWeight: '700', flex: 1 },
-  meta: { color: PALETTE.textSecondary, fontSize: 12.5, marginTop: 3 },
-  rowGap: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  descInput: { marginTop: 10 },
+  submitBtn: { marginTop: 10 },
+  remarksInput: { marginTop: 8 },
+  muted: { textAlign: 'center', marginVertical: 10 },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  bold: { fontWeight: '700', flex: 1, minWidth: 160 },
+  meta: { fontSize: 12.5, marginTop: 3 },
+  rowGap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
 });

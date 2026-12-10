@@ -1,18 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, HelperText, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Card, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
-import { ConfirmDialog, FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  ConfirmDialog,
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  SwitchRow,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { documentApi, noticeApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
-import { PALETTE } from '../../theme/theme';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 import type { NoticeItem } from '../../types';
 import { pickDocumentFile, PickedFile } from '../../utils/filePicker';
 
 export const StaffNoticesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const user = useAuthStore(s => s.user);
   const catalog = useAuthStore(s => s.catalog);
   const loadCatalog = useAuthStore(s => s.loadCatalog);
@@ -152,12 +160,12 @@ export const StaffNoticesScreen: React.FC<{ navigation: any }> = ({ navigation }
       ];
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader
         title={isAdmin ? 'Admin Notice Management' : 'Faculty Scoped Notices'}
         onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
       />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="wide">
           <FormSectionCard
             title={editingId ? 'Edit Notice' : 'Create & Schedule Notice'}
@@ -166,7 +174,7 @@ export const StaffNoticesScreen: React.FC<{ navigation: any }> = ({ navigation }
                 ? 'Target all students, faculty, or specific cohorts with optional scheduling, expiry, pinning, and PDF attachments.'
                 : 'Publish circulars strictly within your assigned department, programme, year, and section scopes.'
             }>
-            <ResponsiveGrid>
+            <ResponsiveGrid minItemWidth={230}>
               <TextInput mode="outlined" label="Notice Title *" value={title} onChangeText={setTitle} />
               <OptionSelector
                 label="Category"
@@ -228,21 +236,16 @@ export const StaffNoticesScreen: React.FC<{ navigation: any }> = ({ navigation }
               numberOfLines={3}
               value={content}
               onChangeText={setContent}
-              style={{ marginTop: 10 }}
+              style={styles.bodyInput}
             />
 
-            <View style={styles.toggleRow}>
-              <View style={styles.switchItem}>
-                <Text variant="bodySmall">Pin Notice</Text>
-                <Switch value={isPinned} onValueChange={setIsPinned} />
-              </View>
-              <View style={styles.switchItem}>
-                <Text variant="bodySmall">Publish Immediately</Text>
-                <Switch value={isPublished} onValueChange={setIsPublished} />
-              </View>
+            <View style={styles.toggleBlock}>
+              <SwitchRow label="Pin Notice" value={isPinned} onValueChange={setIsPinned} />
+              <SwitchRow label="Publish Immediately" value={isPublished} onValueChange={setIsPublished} />
               <Button
                 mode="outlined"
                 icon="file-pdf-box"
+                style={styles.attachBtn}
                 onPress={async () => {
                   const p = await pickDocumentFile();
                   if (p) setPickedFile(p);
@@ -252,10 +255,10 @@ export const StaffNoticesScreen: React.FC<{ navigation: any }> = ({ navigation }
             </View>
 
             {err ? <HelperText type="error">{err}</HelperText> : null}
-            {msg ? <Text style={{ color: PALETTE.success, fontWeight: '600', marginTop: 4 }}>{msg}</Text> : null}
+            {msg ? <Text style={[styles.successMsg, { color: colors.success }]}>{msg}</Text> : null}
 
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <Button mode="contained" buttonColor={PALETTE.primary} loading={saving} disabled={saving} onPress={handleSave}>
+            <View style={styles.actionRow}>
+              <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={saving} disabled={saving} onPress={handleSave}>
                 {editingId ? 'Save Notice Changes' : 'Create Notice'}
               </Button>
               {editingId ? (
@@ -268,33 +271,33 @@ export const StaffNoticesScreen: React.FC<{ navigation: any }> = ({ navigation }
 
           <FormSectionCard title={`Managed Notices (${notices.length})`}>
             {notices.map(item => (
-              <Card key={item.id} style={[styles.card, { backgroundColor: theme.colors.background }]}>
-                <Card.Content style={{ gap: 6 }}>
+              <Card key={item.id} style={[styles.card, CARD_SHADOW, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+                <Card.Content style={styles.cardBody}>
                   <View style={styles.row}>
-                    <Text variant="titleSmall" style={{ fontWeight: '700', flex: 1 }}>
+                    <Text variant="titleSmall" style={[styles.noticeTitle, { color: colors.textMain }]}>
                       {item.is_pinned ? '📌 ' : ''}
                       {item.title}
                     </Text>
-                    <View style={{ flexDirection: 'row', gap: 4 }}>
+                    <View style={styles.chipRow}>
                       <Chip compact>{item.category.toUpperCase()}</Chip>
                       <Chip compact>{item.is_published ? (item.is_scheduled ? 'SCHEDULED' : 'LIVE') : 'DRAFT'}</Chip>
                     </View>
                   </View>
-                  <Text variant="bodySmall">{item.content}</Text>
-                  <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  <Text variant="bodySmall" style={{ color: colors.textMain }}>{item.content}</Text>
+                  <Text variant="labelSmall" style={{ color: colors.textSecondary }}>
                     Target: {item.target_audience} {(item.target_departments || []).join(',')} {(item.target_semesters || []).join(',')}
                     {item.expires_at ? ` • Expires ${item.expires_at.slice(0, 10)}` : ''}
                   </Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                  <View style={styles.btnWrap}>
                     <Button compact mode="outlined" onPress={() => startEdit(item)}>
                       Edit
                     </Button>
-                    {!item.is_published && (
-                      <Button compact mode="contained" buttonColor={PALETTE.success} onPress={() => noticeApi.publish(item.id).then(load)}>
+                    {!item.is_published ? (
+                      <Button compact mode="contained" buttonColor={colors.success} textColor="#FFFFFF" onPress={() => noticeApi.publish(item.id).then(load)}>
                         Publish Now
                       </Button>
-                    )}
-                    {item.attachment_doc_id && (
+                    ) : null}
+                    {item.attachment_doc_id ? (
                       <Button
                         compact
                         mode="text"
@@ -304,8 +307,8 @@ export const StaffNoticesScreen: React.FC<{ navigation: any }> = ({ navigation }
                         }}>
                         Attachment
                       </Button>
-                    )}
-                    <Button compact mode="text" textColor={PALETTE.error} onPress={() => setDeleteTarget(item)}>
+                    ) : null}
+                    <Button compact mode="text" textColor={colors.error} onPress={() => setDeleteTarget(item)}>
                       Delete
                     </Button>
                   </View>
@@ -320,7 +323,7 @@ export const StaffNoticesScreen: React.FC<{ navigation: any }> = ({ navigation }
         visible={Boolean(deleteTarget)}
         title="Delete Notice?"
         message={`Permanently delete notice "${deleteTarget?.title || ''}"?`}
-        confirmColor={PALETTE.error}
+        confirmColor={colors.error}
         confirmLabel="Delete"
         onConfirm={async () => {
           if (deleteTarget) {
@@ -337,8 +340,15 @@ export const StaffNoticesScreen: React.FC<{ navigation: any }> = ({ navigation }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  toggleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14, marginTop: 12 },
-  switchItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  card: { borderRadius: 10, borderWidth: 1, borderColor: PALETTE.border, marginBottom: 10 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  bodyInput: { marginTop: 10 },
+  toggleBlock: { marginTop: 10, gap: 4 },
+  attachBtn: { alignSelf: 'flex-start', marginTop: 4 },
+  successMsg: { fontWeight: '600', marginTop: 4 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+  card: { borderRadius: RADII.sm + 2, borderWidth: 1, marginBottom: 10 },
+  cardBody: { gap: 6 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  noticeTitle: { fontWeight: '700', flex: 1, minWidth: 180 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  btnWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
 });

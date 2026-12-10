@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Text, useTheme } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { RADII, useAppColors } from '../theme/theme';
 
 interface EmptyStateProps {
   icon?: string;
@@ -18,28 +19,28 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   actionLabel,
   onAction,
 }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
-      <Icon name={icon} size={42} color={theme.colors.onSurfaceVariant} />
-      <Text variant="titleMedium" style={[styles.title, { color: theme.colors.onSurface }]}>
+    <View style={[styles.container, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Icon name={icon} size={42} color={colors.textSecondary} />
+      <Text variant="titleMedium" style={[styles.title, { color: colors.textMain }]}>
         {title}
       </Text>
-      <Text variant="bodyMedium" style={[styles.desc, { color: theme.colors.onSurfaceVariant }]}>
+      <Text variant="bodyMedium" style={[styles.desc, { color: colors.textSecondary }]}>
         {description}
       </Text>
-      {actionLabel && onAction && (
+      {actionLabel && onAction ? (
         <Button mode="contained-tonal" onPress={onAction} style={styles.btn}>
           {actionLabel}
         </Button>
-      )}
+      ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 12,
+    borderRadius: RADII.md,
     borderWidth: 1,
     padding: 24,
     alignItems: 'center',

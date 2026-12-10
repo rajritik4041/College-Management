@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Button, Dialog, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Dialog, Portal, Text, TextInput } from 'react-native-paper';
+import { useAppColors } from '../theme/theme';
 
 export interface SelectOption {
   label: string;
@@ -25,13 +26,16 @@ export const OptionSelector: React.FC<OptionSelectorProps> = ({
   errorText,
   disabled,
 }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
   const [visible, setVisible] = useState(false);
   const selected = options.find(o => o.value === value);
 
   return (
     <View style={styles.wrap}>
-      <TouchableOpacity onPress={() => !disabled && setVisible(true)} activeOpacity={0.7}>
+      <TouchableOpacity
+        onPress={() => !disabled && setVisible(true)}
+        activeOpacity={0.7}
+        disabled={disabled}>
         <View pointerEvents="none">
           <TextInput
             mode="outlined"
@@ -43,35 +47,40 @@ export const OptionSelector: React.FC<OptionSelectorProps> = ({
           />
         </View>
       </TouchableOpacity>
-      {errorText ? <Text style={[styles.err, { color: theme.colors.error }]}>{errorText}</Text> : null}
+      {errorText ? <Text style={[styles.err, { color: colors.error }]}>{errorText}</Text> : null}
 
       <Portal>
         <Dialog visible={visible} onDismiss={() => setVisible(false)} style={styles.dialog}>
-          <Dialog.Title>{label}</Dialog.Title>
-          <Dialog.ScrollArea style={styles.scrollArea}>
+          <Dialog.Title style={{ color: colors.primary, fontWeight: '700' }}>{label}</Dialog.Title>
+          <Dialog.ScrollArea style={[styles.scrollArea, { borderColor: colors.border }]}>
             <FlatList
               data={options}
-              keyExtractor={item => item.value}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[
-                    styles.item,
-                    item.value === value && { backgroundColor: theme.colors.surfaceVariant },
-                  ]}
-                  onPress={() => {
-                    onSelect(item.value);
-                    setVisible(false);
-                  }}>
-                  <Text variant="bodyLarge" style={styles.itemLabel}>
-                    {item.label}
-                  </Text>
-                  {item.subtitle ? (
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {item.subtitle}
+              keyExtractor={item => `${item.value}-${item.label}`}
+              style={styles.list}
+              renderItem={({ item }) => {
+                const isSelected = item.value === value;
+                return (
+                  <TouchableOpacity
+                    style={[
+                      styles.item,
+                      { borderBottomColor: colors.border },
+                      isSelected && { backgroundColor: colors.surfaceTint },
+                    ]}
+                    onPress={() => {
+                      onSelect(item.value);
+                      setVisible(false);
+                    }}>
+                    <Text variant="bodyLarge" style={[styles.itemLabel, { color: colors.textMain }]}>
+                      {item.label}
                     </Text>
-                  ) : null}
-                </TouchableOpacity>
-              )}
+                    {item.subtitle ? (
+                      <Text variant="bodySmall" style={{ color: colors.textSecondary, marginTop: 2 }}>
+                        {item.subtitle}
+                      </Text>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              }}
             />
           </Dialog.ScrollArea>
           <Dialog.Actions>
@@ -84,15 +93,20 @@ export const OptionSelector: React.FC<OptionSelectorProps> = ({
 };
 
 const styles = StyleSheet.create({
-  wrap: { marginBottom: 10 },
+  wrap: { marginBottom: 6, minWidth: 0 },
   err: { fontSize: 12, marginTop: 4, marginLeft: 4 },
-  dialog: { maxHeight: '75%' },
-  scrollArea: { paddingHorizontal: 0 },
+  dialog: {
+    maxWidth: 480,
+    width: '92%',
+    alignSelf: 'center',
+    maxHeight: '78%',
+  },
+  scrollArea: { paddingHorizontal: 0, maxHeight: 360 },
+  list: { width: '100%' },
   item: {
     paddingVertical: 12,
     paddingHorizontal: 18,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#CBD5E1',
   },
   itemLabel: { fontWeight: '600' },
 });

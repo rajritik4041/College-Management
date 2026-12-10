@@ -1,14 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  SubItemCard,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { certificateApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useT } from '../../store/i18nStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { CertificateRequestItem } from '../../types';
 
 const CERT_TYPES = [
@@ -22,7 +27,8 @@ const CERT_TYPES = [
 ];
 
 export const CertificatesScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const { t, tErr } = useT();
   const [certType, setCertType] = useState('Bonafide Certificate');
   const [purpose, setPurpose] = useState('');
@@ -89,15 +95,19 @@ export const CertificatesScreen: React.FC<{ navigation: any }> = ({ navigation }
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
-      <AppHeader title={t('cert.title')} onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined} rightActionIcon="refresh" onRightAction={loadRequests} />
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppHeader
+        title={t('cert.title')}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+        rightActionIcon="refresh"
+        onRightAction={loadRequests}
+      />
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadRequests(); }} />}
-      >
+        contentContainerStyle={{ paddingBottom: bottomPadding }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadRequests(); }} />}>
         <ResponsiveContainer size="medium">
           {err ? <HelperText type="error" visible>{err}</HelperText> : null}
-          {msg ? <HelperText type="info" visible style={{ color: PALETTE.success }}>{msg}</HelperText> : null}
+          {msg ? <HelperText type="info" visible style={{ color: colors.success }}>{msg}</HelperText> : null}
 
           <FormSectionCard title={t('cert.requestNew')}>
             <OptionSelector label={t('cert.type')} value={certType} options={CERT_TYPES} onSelect={setCertType} />
@@ -118,37 +128,36 @@ export const CertificatesScreen: React.FC<{ navigation: any }> = ({ navigation }
               numberOfLines={3}
               style={styles.input}
             />
-            <Button mode="contained" loading={submitting} disabled={submitting} onPress={submitRequest}>
+            <Button mode="contained" buttonColor={colors.primary} textColor="#FFFFFF" loading={submitting} disabled={submitting} onPress={submitRequest}>
               {t('common.submit')}
             </Button>
           </FormSectionCard>
 
           <FormSectionCard title="My Certificate Applications">
             {requests.length === 0 ? (
-              <Text style={styles.muted}>{t('common.noData')}</Text>
+              <Text style={[styles.muted, { color: colors.textSecondary }]}>{t('common.noData')}</Text>
             ) : (
               requests.map(r => (
-                <View key={r.id} style={styles.itemCard}>
+                <SubItemCard key={r.id}>
                   <View style={styles.rowBetween}>
-                    <Text variant="titleSmall" style={styles.bold}>{r.certificate_type}</Text>
+                    <Text variant="titleSmall" style={[styles.bold, { color: colors.textMain }]}>{r.certificate_type}</Text>
                     <StatusBadge status={r.status} />
                   </View>
-                  <Text style={styles.appNo}>{t('cert.appNo')}: {r.application_number}</Text>
-                  <Text style={styles.meta}>Purpose: {r.purpose}</Text>
-                  {r.official_ref_no ? <Text style={styles.meta}>Official Ref: {r.official_ref_no}</Text> : null}
-                  {r.rejection_reason ? <Text style={{ color: PALETTE.error, marginTop: 4 }}>Reason: {r.rejection_reason}</Text> : null}
-                  {r.remarks ? <Text style={styles.meta}>Remarks: {r.remarks}</Text> : null}
+                  <Text style={[styles.appNo, { color: colors.primary }]}>{t('cert.appNo')}: {r.application_number}</Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>Purpose: {r.purpose}</Text>
+                  {r.official_ref_no ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Official Ref: {r.official_ref_no}</Text> : null}
+                  {r.rejection_reason ? <Text style={[styles.rejText, { color: colors.error }]}>Reason: {r.rejection_reason}</Text> : null}
+                  {r.remarks ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Remarks: {r.remarks}</Text> : null}
                   {r.status === 'Issued' ? (
                     <Button
                       mode="outlined"
                       icon="download"
-                      style={{ marginTop: 8 }}
-                      onPress={() => openIssuedCertificate(r.id)}
-                    >
+                      style={styles.dlBtn}
+                      onPress={() => openIssuedCertificate(r.id)}>
                       {t('cert.downloadIssued')}
                     </Button>
                   ) : null}
-                </View>
+                </SubItemCard>
               ))
             )}
           </FormSectionCard>
@@ -160,12 +169,12 @@ export const CertificatesScreen: React.FC<{ navigation: any }> = ({ navigation }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 32 },
   input: { marginBottom: 10 },
-  muted: { color: PALETTE.textSecondary, textAlign: 'center', marginVertical: 12 },
-  itemCard: { backgroundColor: '#F8FAFC', borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: '#E2E8F0' },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  bold: { fontWeight: '700' },
-  appNo: { fontWeight: '600', color: PALETTE.primary, marginTop: 2, fontSize: 13 },
-  meta: { color: PALETTE.textSecondary, fontSize: 13, marginTop: 3 },
+  muted: { textAlign: 'center', marginVertical: 12 },
+  rowBetween: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  bold: { fontWeight: '700', flex: 1, minWidth: 160 },
+  appNo: { fontWeight: '600', marginTop: 2, fontSize: 13 },
+  meta: { fontSize: 13, marginTop: 3 },
+  rejText: { marginTop: 4 },
+  dlBtn: { marginTop: 8, alignSelf: 'flex-start' },
 });

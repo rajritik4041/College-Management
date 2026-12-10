@@ -1,13 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
-import { Button, Checkbox, Chip, HelperText, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Checkbox, Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { OptionSelector } from '../../components/OptionSelector';
-import { FormSectionCard, ResponsiveContainer, ResponsiveGrid } from '../../components/ResponsiveLayout';
+import {
+  FormSectionCard,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  SwitchRow,
+  useScrollBottomPadding,
+} from '../../components/ResponsiveLayout';
 import { adminApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
-import { PALETTE } from '../../theme/theme';
+import { useAppColors } from '../../theme/theme';
 import type { ExportFieldDefinition, ExportPreviewResponse } from '../../types';
 import { triggerBinaryFileDownload } from '../../utils/downloadHelper';
 
@@ -23,12 +29,16 @@ const DEFAULT_FIELDS = [
   'result_status',
 ];
 
+const renderFieldCheckbox =
+  (checked: boolean, onToggle: () => void) => () =>
+    <Checkbox status={checked ? 'checked' : 'unchecked'} onPress={onToggle} />;
+
 export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const catalog = useAuthStore(s => s.catalog);
   const loadCatalog = useAuthStore(s => s.loadCatalog);
 
-  // Filters
   const [dept, setDept] = useState('');
   const [programme, setProgramme] = useState('');
   const [studyYear, setStudyYear] = useState('');
@@ -40,11 +50,9 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
   const [studentStatus, setStudentStatus] = useState('');
   const [resultStatus, setResultStatus] = useState('');
 
-  // Selectable fields
   const [availableFields, setAvailableFields] = useState<ExportFieldDefinition[]>([]);
   const [selectedFields, setSelectedFields] = useState<string[]>(DEFAULT_FIELDS);
 
-  // Preview state
   const [preview, setPreview] = useState<ExportPreviewResponse | null>(null);
   const [page, setPage] = useState(1);
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -134,9 +142,13 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
     [buildFilterPayload],
   );
 
+  const initialPreviewRan = useRef(false);
   useEffect(() => {
-    runPreview(1);
-  }, []);
+    if (!initialPreviewRan.current) {
+      initialPreviewRan.current = true;
+      runPreview(1);
+    }
+  }, [runPreview]);
 
   const toggleField = (key: string) => {
     setSelectedFields(prev =>
@@ -191,14 +203,14 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
   const displayFields = preview?.selected_fields || selectedFields;
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader title="Custom Student Filter & Export" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomPadding }} keyboardShouldPersistTaps="handled">
         <ResponsiveContainer size="wide">
           <FormSectionCard
             title="1. Filter Student Records"
             subtitle="Combine Department, Programme, Dynamic Study Year (calculated automatically from admission year + active session), Semester, Section, and Result filters.">
-            <ResponsiveGrid columns={3}>
+            <ResponsiveGrid columns={3} minItemWidth={225}>
               <OptionSelector label="Department" value={dept} options={deptOptions} onSelect={setDept} />
               <OptionSelector label="Programme" value={programme} options={progOptions} onSelect={setProgramme} />
               <OptionSelector
@@ -271,11 +283,12 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
               />
             </ResponsiveGrid>
 
-            <View style={styles.overrideRow}>
-              <Text variant="bodySmall" style={{ flex: 1 }}>
-                Manual Year Override (use student&apos;s stored current academic year instead of session calculation)
-              </Text>
-              <Switch value={manualYearOverride} onValueChange={setManualYearOverride} />
+            <View style={[styles.overrideBox, { borderTopColor: colors.border }]}>
+              <SwitchRow
+                label="Manual Year Override (use student's stored current academic year instead of session calculation)"
+                value={manualYearOverride}
+                onValueChange={setManualYearOverride}
+              />
             </View>
           </FormSectionCard>
 
@@ -283,7 +296,7 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
             title={`2. Select Export Columns (${selectedFields.length} Selected)`}
             subtitle="Only checked fields will appear in Preview, Excel (.xlsx), CSV (.csv), and PDF (.pdf) outputs."
             rightElement={
-              <View style={{ flexDirection: 'row', gap: 6 }}>
+              <View style={styles.colHeaderActions}>
                 <Button compact mode="text" onPress={() => setSelectedFields(availableFields.map(f => f.key))}>
                   Select All
                 </Button>
@@ -299,11 +312,9 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
                   <Chip
                     key={field.key}
                     selected={checked}
-                    icon={() => (
-                      <Checkbox status={checked ? 'checked' : 'unchecked'} onPress={() => toggleField(field.key)} />
-                    )}
+                    icon={renderFieldCheckbox(checked, () => toggleField(field.key))}
                     onPress={() => toggleField(field.key)}
-                    style={{ marginBottom: 4 }}>
+                    style={styles.fieldChip}>
                     {field.label}
                   </Chip>
                 );
@@ -314,7 +325,8 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
               <Button
                 mode="contained"
                 icon="table-search"
-                buttonColor={PALETTE.primary}
+                buttonColor={colors.primary}
+                textColor="#FFFFFF"
                 loading={loadingPreview}
                 onPress={() => runPreview(1)}>
                 Apply Filters &amp; Preview
@@ -322,7 +334,8 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
               <Button
                 mode="contained"
                 icon="microsoft-excel"
-                buttonColor={PALETTE.success}
+                buttonColor={colors.success}
+                textColor="#FFFFFF"
                 loading={exportingFormat === 'xlsx'}
                 onPress={() => exportFile('xlsx')}>
                 Export Excel (.xlsx)
@@ -343,7 +356,7 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
               </Button>
             </View>
             {err ? <HelperText type="error">{err}</HelperText> : null}
-            {msg ? <Text style={{ color: PALETTE.success, fontWeight: '600', marginTop: 8 }}>{msg}</Text> : null}
+            {msg ? <Text style={[styles.successMsg, { color: colors.success }]}>{msg}</Text> : null}
           </FormSectionCard>
 
           <FormSectionCard
@@ -353,7 +366,7 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
               <>
                 <ScrollView horizontal showsHorizontalScrollIndicator>
                   <View>
-                    <View style={styles.tableHeader}>
+                    <View style={[styles.tableHeader, { backgroundColor: colors.headerBg }]}>
                       {displayFields.map(key => (
                         <Text key={key} style={[styles.cell, styles.headerText]}>
                           {preview.column_labels[key] || key}
@@ -361,9 +374,15 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
                       ))}
                     </View>
                     {preview.rows.map((row, rIdx) => (
-                      <View key={rIdx} style={[styles.tableRow, rIdx % 2 === 1 && styles.altRow]}>
+                      <View
+                        key={rIdx}
+                        style={[
+                          styles.tableRow,
+                          { borderBottomColor: colors.border },
+                          rIdx % 2 === 1 && { backgroundColor: colors.surfaceMuted },
+                        ]}>
                         {displayFields.map(key => (
-                          <Text key={key} style={styles.cell} numberOfLines={2}>
+                          <Text key={key} style={[styles.cell, { color: colors.textMain }]} numberOfLines={2}>
                             {row[key] !== undefined && row[key] !== null && row[key] !== '' ? String(row[key]) : '-'}
                           </Text>
                         ))}
@@ -375,7 +394,7 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
                   <Button compact mode="outlined" disabled={page <= 1} onPress={() => runPreview(page - 1)}>
                     Previous Page
                   </Button>
-                  <Text variant="labelMedium">
+                  <Text variant="labelMedium" style={{ color: colors.textMain }}>
                     Page {page} of {Math.max(1, Math.ceil((preview.total || 0) / (preview.page_size || 25)))}
                   </Text>
                   <Button
@@ -388,7 +407,7 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
                 </View>
               </>
             ) : (
-              <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              <Text variant="bodyMedium" style={{ color: colors.textSecondary }}>
                 No student records match the selected filters. Adjust filters or click Apply Filters &amp; Preview.
               </Text>
             )}
@@ -401,30 +420,14 @@ export const AdminReportsScreen: React.FC<{ navigation: any }> = ({ navigation }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingBottom: 36 },
-  overrideRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: PALETTE.border,
-  },
-  fieldGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 14,
-  },
-  actionBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
+  overrideBox: { marginTop: 10, paddingTop: 6, borderTopWidth: 1 },
+  colHeaderActions: { flexDirection: 'row', gap: 6 },
+  fieldGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  fieldChip: { marginBottom: 4 },
+  actionBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  successMsg: { fontWeight: '600', marginTop: 8 },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: PALETTE.primary,
     borderTopLeftRadius: 8,
     borderTopRightRadius: 8,
     paddingVertical: 10,
@@ -432,11 +435,7 @@ const styles = StyleSheet.create({
   tableRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: PALETTE.border,
     paddingVertical: 9,
-  },
-  altRow: {
-    backgroundColor: 'rgba(18, 59, 102, 0.04)',
   },
   cell: {
     width: 155,
@@ -449,8 +448,10 @@ const styles = StyleSheet.create({
   },
   pagerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
     marginTop: 12,
   },
 });

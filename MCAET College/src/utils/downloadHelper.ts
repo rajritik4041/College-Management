@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Linking, Platform, Share } from 'react-native';
 
 export function triggerBinaryFileDownload(
   data: ArrayBuffer | string | Uint8Array,
@@ -18,5 +18,22 @@ export function triggerBinaryFileDownload(
     window.URL.revokeObjectURL(url);
     return true;
   }
+
+  if (
+    typeof data === 'string' &&
+    (contentType.includes('json') || contentType.includes('csv') || contentType.includes('text'))
+  ) {
+    Share.share({ message: data, title: filename }).catch(() => {});
+    return true;
+  }
   return false;
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!url) return;
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  await Linking.openURL(url);
 }

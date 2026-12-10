@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Linking, RefreshControl, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, HelperText, Searchbar, Text, TextInput, useTheme } from 'react-native-paper';
+import { Button, Card, Chip, HelperText, Searchbar, Text, TextInput } from 'react-native-paper';
 import { AppHeader } from '../../components/AppHeader';
 import { EmptyState } from '../../components/EmptyState';
-import { ResponsiveContainer } from '../../components/ResponsiveLayout';
+import { ResponsiveContainer, useScrollBottomPadding } from '../../components/ResponsiveLayout';
 import { SkeletonCard } from '../../components/SkeletonCard';
 import { StatusBadge } from '../../components/StatusBadge';
 import { adminApi, documentApi } from '../../services/api';
 import { normalizeApiError } from '../../services/apiClient';
-import { PALETTE } from '../../theme/theme';
+import { CARD_SHADOW, RADII, useAppColors } from '../../theme/theme';
 import type { AcademicDocument } from '../../types';
 
 export const AdminDocumentsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const theme = useTheme();
+  const colors = useAppColors();
+  const bottomPadding = useScrollBottomPadding();
   const [docs, setDocs] = useState<AcademicDocument[]>([]);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -70,15 +71,15 @@ export const AdminDocumentsScreen: React.FC<{ navigation: any }> = ({ navigation
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <AppHeader title="Student Document Vault (Admin)" onBack={() => navigation.goBack()} />
-      <ResponsiveContainer size="wide" style={{ paddingBottom: 4 }}>
+      <ResponsiveContainer size="wide" style={styles.headerBlock}>
         <Searchbar
           placeholder="Search filename, title, category, or student..."
           value={search}
           onChangeText={setSearch}
           onSubmitEditing={load}
-          style={{ marginBottom: 8 }}
+          style={styles.search}
         />
         <View style={styles.chipRow}>
           {[
@@ -94,7 +95,7 @@ export const AdminDocumentsScreen: React.FC<{ navigation: any }> = ({ navigation
             </Chip>
           ))}
         </View>
-        <View style={[styles.chipRow, { marginTop: 6 }]}>
+        <View style={[styles.chipRow, styles.statusChips]}>
           {[
             { label: 'All Statuses', val: '' },
             { label: 'Pending', val: 'pending' },
@@ -108,7 +109,7 @@ export const AdminDocumentsScreen: React.FC<{ navigation: any }> = ({ navigation
           ))}
         </View>
         {err ? <HelperText type="error">{err}</HelperText> : null}
-        {msg ? <Text style={{ color: PALETTE.success, fontWeight: '600', marginTop: 4 }}>{msg}</Text> : null}
+        {msg ? <Text style={[styles.successMsg, { color: colors.success }]}>{msg}</Text> : null}
       </ResponsiveContainer>
 
       {loading ? (
@@ -120,7 +121,7 @@ export const AdminDocumentsScreen: React.FC<{ navigation: any }> = ({ navigation
         <FlatList
           data={docs}
           keyExtractor={d => d.id}
-          contentContainerStyle={{ paddingBottom: 32 }}
+          contentContainerStyle={{ paddingBottom: bottomPadding }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
           ListEmptyComponent={
             <ResponsiveContainer size="wide">
@@ -128,22 +129,22 @@ export const AdminDocumentsScreen: React.FC<{ navigation: any }> = ({ navigation
             </ResponsiveContainer>
           }
           renderItem={({ item }) => (
-            <ResponsiveContainer size="wide" style={{ paddingVertical: 4 }}>
-              <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
-                <Card.Content style={{ gap: 6 }}>
+            <ResponsiveContainer size="wide" style={styles.itemWrap}>
+              <Card style={[styles.card, CARD_SHADOW, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Card.Content style={styles.cardBody}>
                   <View style={styles.row}>
-                    <View style={{ flex: 1 }}>
-                      <Text variant="titleSmall" style={{ fontWeight: '700' }}>
+                    <View style={styles.infoWrap}>
+                      <Text variant="titleSmall" style={[styles.docTitle, { color: colors.textMain }]}>
                         {item.document_title || item.document_type.replace(/_/g, ' ').toUpperCase()}
                       </Text>
-                      <Text variant="bodySmall" style={{ color: PALETTE.primary }}>
+                      <Text variant="bodySmall" style={{ color: colors.primary }}>
                         Student: {item.student_name || 'Student'} ({item.enrollment_number || '-'}) • {item.department_code || '-'}
                       </Text>
-                      <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                      <Text variant="labelSmall" style={{ color: colors.textSecondary }}>
                         Type: {item.document_type} {item.document_category ? `• ${item.document_category}` : ''} • {item.original_filename} ({(item.file_size_bytes / 1024).toFixed(1)} KB)
                       </Text>
                       {item.document_description ? (
-                        <Text variant="bodySmall">{item.document_description}</Text>
+                        <Text variant="bodySmall" style={{ color: colors.textMain }}>{item.document_description}</Text>
                       ) : null}
                     </View>
                     <StatusBadge status={item.verification_status} />
@@ -161,13 +162,13 @@ export const AdminDocumentsScreen: React.FC<{ navigation: any }> = ({ navigation
                     <Button compact mode="outlined" icon="eye-outline" onPress={() => openDocument(item.id)}>
                       View / Download
                     </Button>
-                    <Button compact mode="contained" buttonColor={PALETTE.success} onPress={() => handleVerify(item.id, 'approved')}>
+                    <Button compact mode="contained" buttonColor={colors.success} textColor="#FFFFFF" onPress={() => handleVerify(item.id, 'approved')}>
                       Approve
                     </Button>
-                    <Button compact mode="contained" buttonColor={PALETTE.warning} onPress={() => handleVerify(item.id, 'correction_required')}>
+                    <Button compact mode="contained" buttonColor={colors.warning} textColor="#FFFFFF" onPress={() => handleVerify(item.id, 'correction_required')}>
                       Correction
                     </Button>
-                    <Button compact mode="outlined" textColor={PALETTE.error} onPress={() => handleVerify(item.id, 'rejected')}>
+                    <Button compact mode="outlined" textColor={colors.error} onPress={() => handleVerify(item.id, 'rejected')}>
                       Reject
                     </Button>
                   </View>
@@ -183,8 +184,16 @@ export const AdminDocumentsScreen: React.FC<{ navigation: any }> = ({ navigation
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  headerBlock: { paddingBottom: 4 },
+  search: { marginBottom: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  card: { borderRadius: 12, borderWidth: 1, borderColor: PALETTE.border },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  statusChips: { marginTop: 6 },
+  successMsg: { fontWeight: '600', marginTop: 4 },
+  itemWrap: { paddingVertical: 4 },
+  card: { borderRadius: RADII.md, borderWidth: 1 },
+  cardBody: { gap: 8 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+  infoWrap: { flex: 1, minWidth: 180 },
+  docTitle: { fontWeight: '700' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
 });
